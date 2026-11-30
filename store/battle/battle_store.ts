@@ -190,6 +190,7 @@ export enum PHASE_STATUS {
 	ENEMY_TURN = 'enemy_turn',
 	PLAYER_ACTION = 'player_action',
 	ENEMY_ACTION = 'enemy_action',
+	ENEMY_ESCAPE = 'enemy_escape',
 	DEFAULT = 'default',
 	PLAYER_LOSE = 'lose',
 	PLAYER_WIN = 'win',
@@ -409,10 +410,6 @@ export const useBattleStore = create<BattleStoreInterface>()(
 					set({battleMessages: null, isActiveTurn: false});
 					
 				}, 700);
-				// setTimeout(() => {
-				// 	get().enemyActions(ENEMY_ACTION_TYPE.ATTACK);
-				// 	set({battleMessages: null})
-				// }, 700);
 			},
 			defense: () => {
 				const { phaseBattle, character } = get();
@@ -512,6 +509,11 @@ export const useBattleStore = create<BattleStoreInterface>()(
 
 				const executeEscape = () => {
 					// Логика побега врага
+					set({
+						battleMessages: null,
+						isActiveTurn: false,
+						phaseBattle: PHASE_STATUS.ENEMY_ESCAPE,
+					});
 				};
 
 				const executeEvade = () => {
