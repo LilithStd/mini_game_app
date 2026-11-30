@@ -507,6 +507,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						actor: ACTOR.ENEMY,
 						type,
 					},
+					activeBattleEffects: [...get().activeBattleEffects, {id:Date.now().toString(), actor: ACTOR.ENEMY, type:BATTLE_EFFECT.DEFENSE, remainingTurns: 1 }],
 				});
 
 				const executeEscape = () => {
