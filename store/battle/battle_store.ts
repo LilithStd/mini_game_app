@@ -404,13 +404,12 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						: PHASE_STATUS.ENEMY_TURN
 				});
 
-				// get().activeBattleEffects.forEach(effect => {
-				// 	effect.remainingTurns -= 1;
-				// });
+				get().updateActiveBattleEffects(ACTOR.PLAYER);
 
 				if (newHP <= 0) return;
 				get().timeOut(() => {
 					const enemyActionTypeOnCurrentIteration = getRandomEnumValue(ENEMY_ACTION_TYPE);
+					get().updateActiveBattleEffects(ACTOR.ENEMY);
 					get().enemyActions(enemyActionTypeOnCurrentIteration);
 					set({battleMessages: null, isActiveTurn: false});
 					
@@ -601,6 +600,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 					enemy: {...defaultValuesEnemy},
 					phaseBattle: PHASE_STATUS.DEFAULT,
 					isActiveTurn: false,
+					activeBattleEffects: [],
 					totalDamage: {
 						character: 0,
 						enemy: 0,
