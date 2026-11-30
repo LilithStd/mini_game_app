@@ -258,6 +258,7 @@ export interface BattleStoreInterface {
 	setEnemyStats: (stats: EnemyType | BossType) => void;
 	setBattleStatus: (status: STATUS_BATTLE_SCREEN) => void;
 	setActiveBattleEffects: (effects: ActiveBattleEffect) => void;
+	updateActiveBattleEffects: (actor: ACTOR) => void;
 	checkActiveBattleEffect: (actor: ACTOR, type: BATTLE_EFFECT) => ActiveBattleEffect | undefined;
 	setDefaultState: () => void;
 	currentBuffAndDebuff: {
@@ -402,6 +403,10 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						? PHASE_STATUS.DEFAULT
 						: PHASE_STATUS.ENEMY_TURN
 				});
+
+				// get().activeBattleEffects.forEach(effect => {
+				// 	effect.remainingTurns -= 1;
+				// });
 
 				if (newHP <= 0) return;
 				get().timeOut(() => {
@@ -573,6 +578,20 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						activeBattleEffects: [...get().activeBattleEffects, effects]
 					});
 				}
+			},
+			updateActiveBattleEffects: (actor) => {
+				set(state => ({
+					activeBattleEffects: state.activeBattleEffects
+						.map(effect =>
+							effect.actor === actor
+								? {
+									...effect,
+									remainingTurns: effect.remainingTurns - 1,
+								}
+								: effect
+						)
+						.filter(effect => effect.remainingTurns > 0),
+				}));
 			},
 			setDefaultState: () => {
 				AsyncStorage.removeItem('battle-storage').then(() => {
