@@ -358,6 +358,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				character: [],
 				enemy: [],
 			},
+			characterActions:(actionType: ACTOR_ACTIONS) => ({}),
 			attack: () => {
 				const { phaseBattle, enemy, character, totalDamage } = get();
 
