@@ -437,6 +437,22 @@ export const useBattleStore = create<BattleStoreInterface>()(
 			escape: () => {},
 			characterActions:(actionType: ACTOR_ACTIONS) => {
 				const { phaseBattle, isActiveTurn , character , enemy , totalDamage } = get();
+				if (phaseBattle !== PHASE_STATUS.PLAYER_TURN) return;
+				if (isActiveTurn) return;
+				const attack = () => get().attack();
+				const defense = () => get().defense();
+				const escape = () => get().escape();
+				switch (actionType) {
+					case ACTOR_ACTIONS.ATTACK:
+						attack();
+						break;
+					case ACTOR_ACTIONS.DEFENSE:
+						defense();
+						break;
+					case ACTOR_ACTIONS.ESCAPE:
+						escape();
+						break;
+				}
 			},
 			enemyActions: (type) => {
 				const { phaseBattle, isActiveTurn } = get();
