@@ -253,6 +253,7 @@ export interface BattleStoreInterface {
 	startBattle: (character: CharacterStats, enemy: EnemyType | BossType) => void;
 	setPhaseBattle: (phase: PHASE_STATUS) => void;
 	enemyTurnActions: MultilanguageType | null;
+	characterActions: (actionType: ACTOR_ACTIONS) => void;
 	enemyActions: (type: ENEMY_ACTION_TYPE) => void;
 	setCharacterStats: (stats: CharacterStats) => void;
 	setEnemyStats: (stats: EnemyType | BossType) => void;
@@ -358,7 +359,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				character: [],
 				enemy: [],
 			},
-			characterActions:(actionType: ACTOR_ACTIONS) => ({}),
+			
 			attack: () => {
 				const { phaseBattle, enemy, character, totalDamage } = get();
 
@@ -434,6 +435,9 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				});
 			},
 			escape: () => {},
+			characterActions:(actionType: ACTOR_ACTIONS) => {
+				const { phaseBattle, isActiveTurn , character , enemy , totalDamage } = get();
+			},
 			enemyActions: (type) => {
 				const { phaseBattle, isActiveTurn } = get();
 
