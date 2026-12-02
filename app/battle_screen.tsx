@@ -8,7 +8,7 @@ import { BlurView } from 'expo-blur';
 import { useLocationStore } from "@/store/location_store";
 import { MotiView } from "moti";
 import { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
-import { PHASE_STATUS, INCOMING_STATUS, STATUS_BATTLE_SCREEN, UPDATE_STATS, useBattleStore } from "@/store/battle/battle_store";
+import { PHASE_STATUS, INCOMING_STATUS, STATUS_BATTLE_SCREEN, UPDATE_STATS, useBattleStore, ACTOR_ACTIONS } from "@/store/battle/battle_store";
 import { GLOBAL_APP_PATH } from "@/constants/global_path";
 import { INVENTORY_ITEM_CONSUMBLES_SUBTYPE_CRYSTAL, INVENTORY_ITEM_CONSUMBLES_SUBTYPE_CURRENCY, INVENTORY_ITEM_CONSUMBLES_SUBTYPE_KEYS, INVENTORY_ITEM_CONSUMBLES_SUBTYPE_POTIONS, INVENTORY_ITEM_CONSUMBLES_SUBTYPE_POTIONS_BUFF, UPDATE_CHARACTER_STATS, useCharacterStore } from "@/store/character_store";
 import { getRandomNumber, useGoToMain } from "@/constants/helpers";
@@ -38,6 +38,7 @@ export default function Battle_Screen() {
     const characterStats = useCharacterStore(state => state.characterStats)
     const enemyStats = useEnemyStore(state => state.currentEnemy)
     //battle store
+    const characterActions = useBattleStore(state => state.characterActions)
     const setBattleStatus = useBattleStore(state => state.setBattleStatus)
     const setPhaseBattle = useBattleStore(state => state.setPhaseBattle)
     const setDefaultState = useBattleStore(state => state.setDefaultState)
@@ -209,10 +210,10 @@ export default function Battle_Screen() {
 
     const callbacks = {
         handleAttackPress: () => {
-            attack();
+            characterActions(ACTOR_ACTIONS.ATTACK);
         },
         handleDefensePress: () => {
-            defense();
+            characterActions(ACTOR_ACTIONS.DEFENSE);
         },
         handleEvasionPress: () => {},
         handleHealthPress: () => {},

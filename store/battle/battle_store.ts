@@ -25,7 +25,7 @@ export enum ENEMY_ACTION_TYPE {
 	// DEFAULT = 'default',
 }
 
-enum ACTOR_ACTIONS {
+export enum ACTOR_ACTIONS {
 	ATTACK = 'attack',
 	DEFENSE = 'defense',
 	ESCAPE = 'escape',
