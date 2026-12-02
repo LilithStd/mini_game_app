@@ -501,7 +501,19 @@ export const useBattleStore = create<BattleStoreInterface>()(
 					
 				}, 700);
 				};
-				const defense = () => get().defense();
+				const defense = () => {
+					const newDefense = character.stats.defense * DEFENSE_MULTIPLIER;
+
+					set({
+						character: {
+							...character,
+							stats: {
+								...character.stats,
+								defense: newDefense,
+							},
+						}
+					});
+				};
 				const escape = () => get().escape();
 				switch (actionType) {
 					case ACTOR_ACTIONS.ATTACK:
