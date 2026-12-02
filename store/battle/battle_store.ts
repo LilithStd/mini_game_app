@@ -439,7 +439,68 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				const { phaseBattle, isActiveTurn , character , enemy , totalDamage } = get();
 				if (phaseBattle !== PHASE_STATUS.PLAYER_TURN) return;
 				if (isActiveTurn) return;
-				const attack = () => get().attack();
+
+				const finishTurn = () => {
+					set({
+						battleMessages: null,
+						isActiveTurn: false,
+						phaseBattle: PHASE_STATUS.PLAYER_TURN,
+					});
+				};
+
+				const attack = () => {
+					set({
+					isActiveTurn: true,
+					battleMessages: {
+						actor: ACTOR.PLAYER,
+						type: ACTOR_ACTIONS.ATTACK,
+					}
+				});
+
+				const currentHP = enemy.stats.healPoints.current;
+
+				const newHP = Math.max(
+					0,
+					currentHP - character.stats.attack
+				);
+
+				const actualDamage = currentHP - newHP;
+
+				set({
+					enemy: {
+						...enemy,
+						stats: {
+							...enemy.stats,
+							healPoints: {
+								...enemy.stats.healPoints,
+								current: newHP,
+							},
+							activeEffects: enemy.stats.activeEffects,
+							death: newHP <= 0,
+						}
+					},
+
+					totalDamage: {
+						...totalDamage,
+						character: totalDamage.character + actualDamage,
+					},
+
+					phaseBattle: newHP <= 0
+						? PHASE_STATUS.DEFAULT
+						: PHASE_STATUS.ENEMY_TURN
+				});
+
+				get().updateActiveBattleEffects(ACTOR.PLAYER);
+
+				if (newHP <= 0) return;
+				get().timeOut(() => {
+					const enemyActionTypeOnCurrentIteration = getRandomEnumValue(ENEMY_ACTION_TYPE);
+					get().updateActiveBattleEffects(ACTOR.ENEMY);
+					get().enemyActions(enemyActionTypeOnCurrentIteration);
+					set({battleMessages: null, isActiveTurn: false});
+					
+				}, 700);
+				};
 				const defense = () => get().defense();
 				const escape = () => get().escape();
 				switch (actionType) {
