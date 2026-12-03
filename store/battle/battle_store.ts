@@ -496,7 +496,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						if (newHP <= 0) return;
 						get().timeOut(() => {
 							const enemyActionTypeOnCurrentIteration = getRandomEnumValue(ENEMY_ACTION_TYPE);
-							
+							// console.log("Enemy action type on current iteration:", enemyActionTypeOnCurrentIteration);
 							get().enemyActions(enemyActionTypeOnCurrentIteration);
 							set({
 								battleMessages: null, 
@@ -550,7 +550,9 @@ export const useBattleStore = create<BattleStoreInterface>()(
 			},
 			enemyActions: (type) => {
 				const { phaseBattle, isActiveTurn } = get();
-
+				console.log("Enemy action initiated");
+				console.log("Current phaseBattle:", phaseBattle);
+				console.log("Is active turn:", isActiveTurn);
 				if (phaseBattle !== PHASE_STATUS.ENEMY_TURN) return;
 				if (isActiveTurn) return;
 
