@@ -515,7 +515,9 @@ export const useBattleStore = create<BattleStoreInterface>()(
 					});
 				};
 				const escape = () => get().escape();
-				switch (actionType) {
+
+				get().timeOut(() => {
+					switch (actionType) {
 					case ACTOR_ACTIONS.ATTACK:
 						attack();
 						break;
@@ -526,6 +528,20 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						escape();
 						break;
 				}
+
+					if (get().phaseBattle === PHASE_STATUS.ENEMY_TURN) {
+						finishTurn();
+					} else {
+						set({
+							battleMessages: null,
+							isActiveTurn: false,
+						});
+					}
+				}, 700);
+
+				
+
+				
 			},
 			enemyActions: (type) => {
 				const { phaseBattle, isActiveTurn } = get();
