@@ -566,6 +566,14 @@ export const useBattleStore = create<BattleStoreInterface>()(
 					});
 				};
 
+				set({
+					isActiveTurn: true,
+					battleMessages: {
+						actor: ACTOR.ENEMY,
+						type,
+					},
+				});
+
 				const executeAttack = () => {
 					// Расчёт урона
 					 const { character, enemy, totalDamage } = get();
@@ -607,6 +615,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 
 				const executeDefense = () => {
 						// Добавление эффекта защиты
+						console.log("Enemy executes defense");
 					const { enemy } = get();
 					const newDefense = enemy.stats.defense * DEFENSE_MULTIPLIER;
 
