@@ -554,7 +554,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				console.log("Current phaseBattle:", phaseBattle);
 				console.log("Is active turn:", isActiveTurn);
 				if (phaseBattle !== PHASE_STATUS.ENEMY_TURN) return;
-				if (isActiveTurn) return;
+				// if (isActiveTurn) return;
 
 				console.log("Enemy action type:", type);
 
@@ -632,6 +632,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 
 				const executeEscape = () => {
 					// Логика побега врага
+					console.log("Enemy attempts to escape");
 					set({
 						battleMessages: null,
 						isActiveTurn: false,
@@ -641,10 +642,12 @@ export const useBattleStore = create<BattleStoreInterface>()(
 
 				const executeEvade = () => {
 					// Логика уклонения врага
+					console.log("Enemy attempts to evade");
 				};
 
 				const executeSkill = () => {
 					// Логика использования навыка врагом
+					console.log("Enemy attempts to use skill");
 				};
 
 				get().timeOut(() => {
