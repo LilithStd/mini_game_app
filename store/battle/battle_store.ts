@@ -532,14 +532,18 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				get().timeOut(() => {
 					switch (actionType) {
 					case ACTOR_ACTIONS.ATTACK:
+						console.log("Player attempts to attack");
 						attack();
 						break;
 					case ACTOR_ACTIONS.DEFENSE:
+						console.log("Player attempts to defend");
 						defense();
 						break;
 					case ACTOR_ACTIONS.ESCAPE:
+						console.log("Player attempts to escape");
 						escape();
 						break;
+
 				}
 
 					if (get().phaseBattle === PHASE_STATUS.ENEMY_TURN) {
@@ -561,8 +565,8 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				// console.log("Enemy action initiated");
 				// console.log("Current phaseBattle:", phaseBattle);
 				// console.log("Is active turn:", isActiveTurn);
-				if (phaseBattle !== PHASE_STATUS.ENEMY_TURN) return;
-				if (isActiveTurn) return;
+				// if (phaseBattle !== PHASE_STATUS.ENEMY_TURN) return;
+				// if (isActiveTurn) return;
 
 				console.log("Enemy action type:", type);
 
@@ -671,18 +675,23 @@ export const useBattleStore = create<BattleStoreInterface>()(
 					switch (type) {
 						case ENEMY_ACTION_TYPE.ATTACK:
 							executeAttack();
+							console.log("Enemy executes attack");
 							break;
 						case ENEMY_ACTION_TYPE.DEFENSE:
 							executeDefense();
+							console.log("Enemy executes defense");
 							break;
 						case ENEMY_ACTION_TYPE.ESCAPE:
 							executeEscape();
+							console.log("Enemy executes escape");
 							break;
 						case ENEMY_ACTION_TYPE.EVADE:
 							executeEvade();
+							console.log("Enemy executes evade");
 							break;
 						case ENEMY_ACTION_TYPE.SKILL:
 							executeSkill();
+							console.log("Enemy executes skill");
 							break;
 					}
 
