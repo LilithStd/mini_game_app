@@ -445,7 +445,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 					set({
 						battleMessages: null,
 						isActiveTurn: false,
-						phaseBattle: PHASE_STATUS.PLAYER_TURN,
+						phaseBattle: PHASE_STATUS.ENEMY_TURN,
 					});
 				};
 
@@ -458,13 +458,6 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				});
 
 				const attack = () => {
-					// set({
-					// 	isActiveTurn: true,
-					// 	battleMessages: {
-					// 		actor: ACTOR.PLAYER,
-					// 		type: ACTOR_ACTIONS.ATTACK,
-					// 	}
-					// });
 
 					const currentHP = enemy.stats.healPoints.current;
 
@@ -512,7 +505,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 								isActiveTurn: false,
 								phaseBattle: PHASE_STATUS.ENEMY_TURN,
 							});
-							console.log(get().phaseBattle);
+							// console.log(get().phaseBattle);
 							
 						}, 700);
 				};
@@ -564,13 +557,10 @@ export const useBattleStore = create<BattleStoreInterface>()(
 			},
 			enemyActions: (type) => {
 				const { phaseBattle, isActiveTurn } = get();
-				// console.log("Enemy action initiated");
-				// console.log("Current phaseBattle:", phaseBattle);
-				// console.log("Is active turn:", isActiveTurn);
-				// if (phaseBattle !== PHASE_STATUS.ENEMY_TURN) return;
+				if (phaseBattle !== PHASE_STATUS.ENEMY_TURN) return;
 				if (isActiveTurn) return;
 
-				console.log("Enemy action type:", type);
+				// console.log("Enemy action type:", type);
 
 				const finishTurn = () => {
 					set({
