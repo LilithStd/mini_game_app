@@ -527,15 +527,15 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				get().timeOut(() => {
 					switch (actionType) {
 					case ACTOR_ACTIONS.ATTACK:
-						console.log("Player attempts to attack");
+						// console.log("Player attempts to attack");
 						attack();
 						break;
 					case ACTOR_ACTIONS.DEFENSE:
-						console.log("Player attempts to defend");
+						// console.log("Player attempts to defend");
 						defense();
 						break;
 					case ACTOR_ACTIONS.ESCAPE:
-						console.log("Player attempts to escape");
+						// console.log("Player attempts to escape");
 						escape();
 						break;
 
@@ -574,6 +574,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 					isActiveTurn: true,
 					battleMessages: {
 						actor: ACTOR.ENEMY,
+
 						type,
 					},
 				});
@@ -619,7 +620,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 
 				const executeDefense = () => {
 						// Добавление эффекта защиты
-						console.log("Enemy executes defense");
+						// console.log("Enemy executes defense");
 					const { enemy } = get();
 					const newDefense = enemy.stats.defense * DEFENSE_MULTIPLIER;
 
@@ -645,7 +646,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 
 				const executeEscape = () => {
 					// Логика побега врага
-					console.log("Enemy attempts to escape");
+					// console.log("Enemy attempts to escape");
 					set({
 						battleMessages: null,
 						isActiveTurn: false,
@@ -655,35 +656,35 @@ export const useBattleStore = create<BattleStoreInterface>()(
 
 				const executeEvade = () => {
 					// Логика уклонения врага
-					console.log("Enemy attempts to evade");
+					// console.log("Enemy attempts to evade");
 				};
 
 				const executeSkill = () => {
 					// Логика использования навыка врагом
-					console.log("Enemy attempts to use skill");
+					// console.log("Enemy attempts to use skill");
 				};
 
 				get().timeOut(() => {
 					switch (type) {
 						case ENEMY_ACTION_TYPE.ATTACK:
 							executeAttack();
-							console.log("Enemy executes attack");
+							// console.log("Enemy executes attack");
 							break;
 						case ENEMY_ACTION_TYPE.DEFENSE:
 							executeDefense();
-							console.log("Enemy executes defense");
+							// console.log("Enemy executes defense");
 							break;
 						case ENEMY_ACTION_TYPE.ESCAPE:
 							executeEscape();
-							console.log("Enemy executes escape");
+							// console.log("Enemy executes escape");
 							break;
 						case ENEMY_ACTION_TYPE.EVADE:
 							executeEvade();
-							console.log("Enemy executes evade");
+							// console.log("Enemy executes evade");
 							break;
 						case ENEMY_ACTION_TYPE.SKILL:
 							executeSkill();
-							console.log("Enemy executes skill");
+							// console.log("Enemy executes skill");
 							break;
 					}
 

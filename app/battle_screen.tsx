@@ -207,7 +207,7 @@ export default function Battle_Screen() {
     }
 
     // components
-    console.log('battleMessages on client', battlePhaseBattle );
+    // console.log('battleMessages on client', battlePhaseBattle );
     const callbacks = {
         handleAttackPress: () => {
             characterActions(ACTOR_ACTIONS.ATTACK);
