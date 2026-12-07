@@ -655,11 +655,11 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				const executeEscape = () => {
 					// Логика побега врага
 					// console.log("Enemy attempts to escape");
-					set({
-						battleMessages: null,
-						isActiveTurn: false,
-						phaseBattle: PHASE_STATUS.ENEMY_ESCAPE,
-					});
+					// set({
+					// 	battleMessages: null,
+					// 	isActiveTurn: false,
+					// 	phaseBattle: PHASE_STATUS.ENEMY_ESCAPE,
+					// });
 				};
 
 				const executeEvade = () => {
