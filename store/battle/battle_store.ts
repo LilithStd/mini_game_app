@@ -447,6 +447,13 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						isActiveTurn: false,
 						phaseBattle: PHASE_STATUS.ENEMY_TURN,
 					});
+
+					get().timeOut(() => {
+							const enemyActionTypeOnCurrentIteration = getRandomEnumValue(ENEMY_ACTION_TYPE);
+							get().enemyActions(enemyActionTypeOnCurrentIteration);
+							
+							
+						}, 700);
 				};
 
 				set({
@@ -495,19 +502,19 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						get().updateActiveBattleEffects(ACTOR.PLAYER);
 
 						if (newHP <= 0) return;
-						get().timeOut(() => {
-							const enemyActionTypeOnCurrentIteration = getRandomEnumValue(ENEMY_ACTION_TYPE);
-							// console.log("Enemy action type on current iteration:", enemyActionTypeOnCurrentIteration);
-							get().enemyActions(enemyActionTypeOnCurrentIteration);
-							// console.log("Enemy action executed");
-							set({
-								battleMessages: null, 
-								isActiveTurn: false,
-								phaseBattle: PHASE_STATUS.ENEMY_TURN,
-							});
-							// console.log(get().phaseBattle);
+						// get().timeOut(() => {
+						// 	const enemyActionTypeOnCurrentIteration = getRandomEnumValue(ENEMY_ACTION_TYPE);
+						// 	// console.log("Enemy action type on current iteration:", enemyActionTypeOnCurrentIteration);
+						// 	get().enemyActions(enemyActionTypeOnCurrentIteration);
+						// 	// console.log("Enemy action executed");
+						// 	// set({
+						// 	// 	battleMessages: null, 
+						// 	// 	isActiveTurn: false,
+						// 	// 	phaseBattle: PHASE_STATUS.ENEMY_TURN,
+						// 	// });
+						// 	// console.log(get().phaseBattle);
 							
-						}, 700);
+						// }, 700);
 				};
 				const defense = () => {
 					const newDefense = character.stats.defense * DEFENSE_MULTIPLIER;
@@ -574,10 +581,11 @@ export const useBattleStore = create<BattleStoreInterface>()(
 					isActiveTurn: true,
 					battleMessages: {
 						actor: ACTOR.ENEMY,
-
-						type,
+						type:type,
 					},
 				});
+
+				
 
 				const executeAttack = () => {
 					// Расчёт урона
@@ -665,6 +673,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				};
 
 				get().timeOut(() => {
+					console.log("Enemy action bm", get().battleMessages);
 					switch (type) {
 						case ENEMY_ACTION_TYPE.ATTACK:
 							executeAttack();
