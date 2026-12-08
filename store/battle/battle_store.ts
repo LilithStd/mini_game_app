@@ -189,6 +189,7 @@ export enum PHASE_STATUS {
 	PLAYER_TURN = 'player_turn',
 	ENEMY_TURN = 'enemy_turn',
 	PLAYER_ACTION = 'player_action',
+	PLAYER_ESCAPE = 'player_escape',
 	ENEMY_ACTION = 'enemy_action',
 	ENEMY_ESCAPE = 'enemy_escape',
 	DEFAULT = 'default',
@@ -520,7 +521,12 @@ export const useBattleStore = create<BattleStoreInterface>()(
 					get().updateActiveBattleEffects(ACTOR.PLAYER);
 
 				};
-				const escape = () => get().escape();
+				const escape = () => {
+					set({
+						phaseBattle: PHASE_STATUS.PLAYER_ESCAPE,
+					});
+					get().updateActiveBattleEffects(ACTOR.PLAYER);
+				};
 
 				get().timeOut(() => {
 					switch (actionType) {
