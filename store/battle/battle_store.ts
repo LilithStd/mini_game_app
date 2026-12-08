@@ -517,6 +517,8 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						phaseBattle: PHASE_STATUS.ENEMY_TURN
 					});
 
+					get().updateActiveBattleEffects(ACTOR.PLAYER);
+
 				};
 				const escape = () => get().escape();
 
