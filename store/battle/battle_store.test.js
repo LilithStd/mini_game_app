@@ -78,8 +78,7 @@ describe('battle store character actions', () => {
 	});
 
 	it('expires enemy effects between enemy turns', () => {
-		jest.spyOn(Math, 'random').mockReturnValue(0);
-		jest.spyOn(console, 'log').mockImplementation(() => {});
+		jest.spyOn(Math, 'random').mockReturnValue(0.9);
 		for (let turn = 0; turn < 3; turn++) {
 			useBattleStore.getState().characterActions(ACTOR_ACTIONS.DEFENSE);
 			jest.advanceTimersByTime(2100);
@@ -115,6 +114,96 @@ describe('battle store character actions', () => {
 		useBattleStore.getState().characterActions(ACTOR_ACTIONS.SKILL);
 		expect(warning).toHaveBeenCalled();
 		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.PLAYER_TURN);
+		expect(useBattleStore.getState().isActiveTurn).toBe(false);
+		expect(jest.getTimerCount()).toBe(0);
+	});
+});
+
+describe('battle store enemy actions', () => {
+	beforeEach(() => {
+		jest.useFakeTimers();
+		useBattleStore.getState().setDefaultState();
+		const { character, enemy, startBattle } = useBattleStore.getState();
+		startBattle(
+			character,
+			{ ...enemy, stats: { ...enemy.stats, attack: 10, defense: 10 } },
+		);
+		useBattleStore.getState().setPhaseBattle(PHASE_STATUS.ENEMY_TURN);
+	});
+
+	afterEach(() => {
+		useBattleStore.getState().clearTimeout();
+		jest.useRealTimers();
+		jest.restoreAllMocks();
+	});
+
+	it('executes one delayed attack using the latest enemy stats', () => {
+		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.ATTACK);
+		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.ATTACK);
+		expect(useBattleStore.getState().battleMessages).toEqual({
+			actor: 'enemy', type: ENEMY_ACTION_TYPE.ATTACK,
+		});
+		const { enemy, setEnemyStats } = useBattleStore.getState();
+		setEnemyStats({ ...enemy, stats: { ...enemy.stats, attack: 25 } });
+		jest.advanceTimersByTime(700);
+		expect(useBattleStore.getState().character.stats.healPoints.current).toBe(75);
+		expect(useBattleStore.getState().totalDamage.enemy).toBe(25);
+		expect(useBattleStore.getState().activeBattleEffects).toHaveLength(0);
+		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.PLAYER_TURN);
+		expect(useBattleStore.getState().isActiveTurn).toBe(false);
+		expect(useBattleStore.getState().battleMessages).toBeNull();
+	});
+
+	it('ends a lethal attack with defeat and records only actual damage', () => {
+		const { character, setCharacterStats, enemyActions } = useBattleStore.getState();
+		setCharacterStats({
+			...character,
+			stats: { ...character.stats, healPoints: { ...character.stats.healPoints, current: 5 } },
+		});
+		enemyActions(ENEMY_ACTION_TYPE.ATTACK);
+		jest.runAllTimers();
+		expect(useBattleStore.getState().character.stats.death).toBe(true);
+		expect(useBattleStore.getState().totalDamage.enemy).toBe(5);
+		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.PLAYER_LOSE);
+		expect(useBattleStore.getState().isActiveTurn).toBe(false);
+	});
+
+	it('adds a defense effect only when defense executes and expires it on the next turn', () => {
+		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.DEFENSE);
+		expect(useBattleStore.getState().activeBattleEffects).toHaveLength(0);
+		jest.advanceTimersByTime(700);
+		expect(useBattleStore.getState().enemy.stats.defense).toBe(15);
+		expect(useBattleStore.getState().activeBattleEffects).toEqual([
+			expect.objectContaining({ actor: 'enemy', type: 'defense', remainingTurns: 1 }),
+		]);
+		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.PLAYER_TURN);
+		useBattleStore.getState().setPhaseBattle(PHASE_STATUS.ENEMY_TURN);
+		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.ATTACK);
+		jest.advanceTimersByTime(700);
+		expect(useBattleStore.getState().activeBattleEffects).toHaveLength(0);
+	});
+
+	it('cancels a pending enemy defense when the battle is reset', () => {
+		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.DEFENSE);
+		useBattleStore.getState().setDefaultState();
+		jest.runAllTimers();
+		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.DEFAULT);
+		expect(useBattleStore.getState().activeBattleEffects).toHaveLength(0);
+		expect(useBattleStore.getState().isActiveTurn).toBe(false);
+	});
+
+	it('ignores enemy actions outside the enemy turn', () => {
+		useBattleStore.getState().setPhaseBattle(PHASE_STATUS.PLAYER_TURN);
+		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.ATTACK);
+		expect(useBattleStore.getState().isActiveTurn).toBe(false);
+		expect(jest.getTimerCount()).toBe(0);
+	});
+
+	it('reports unsupported enemy actions without modifying the turn', () => {
+		const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.SKILL);
+		expect(warning).toHaveBeenCalled();
+		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.ENEMY_TURN);
 		expect(useBattleStore.getState().isActiveTurn).toBe(false);
 		expect(jest.getTimerCount()).toBe(0);
 	});

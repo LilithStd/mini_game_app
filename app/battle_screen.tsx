@@ -45,8 +45,6 @@ export default function Battle_Screen() {
     const setDefaultCharacterStats = useCharacterStore(state => state.setDefaultState)
     const setDefaultEnemyStats = useEnemyStore(state => state.setDefaultState)
     const startBattle = useBattleStore(state => state.startBattle)
-    const attack = useBattleStore(state => state.attack)
-    const defense = useBattleStore(state => state.defense)
     const isActiveTurn = useBattleStore(state => state.isActiveTurn)
     const battlePhaseBattle = useBattleStore(state => state.phaseBattle)
     const isInitialized = useBattleStore(state => state.isInitialized)
@@ -140,10 +138,6 @@ export default function Battle_Screen() {
         // );
     };
 
-    const handleAttackButton = () => {
-        attack()
-    };
-
     const handleItemsCallBackButton = (variant: string) => {
     }
 
@@ -201,7 +195,6 @@ export default function Battle_Screen() {
     const callbacks = {
         handleAttackPress: () => {
             characterActions(ACTOR_ACTIONS.ATTACK);
-            // attack();
         },
         handleDefensePress: () => {
             characterActions(ACTOR_ACTIONS.DEFENSE);
