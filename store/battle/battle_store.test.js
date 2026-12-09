@@ -78,7 +78,7 @@ describe('battle store character actions', () => {
 	});
 
 	it('expires enemy effects between enemy turns', () => {
-		jest.spyOn(Math, 'random').mockReturnValue(0.9);
+		jest.spyOn(Math, 'random').mockReturnValue(0.3);
 		for (let turn = 0; turn < 3; turn++) {
 			useBattleStore.getState().characterActions(ACTOR_ACTIONS.DEFENSE);
 			jest.advanceTimersByTime(2100);
@@ -116,6 +116,49 @@ describe('battle store character actions', () => {
 		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.PLAYER_TURN);
 		expect(useBattleStore.getState().isActiveTurn).toBe(false);
 		expect(jest.getTimerCount()).toBe(0);
+	});
+
+	it.each([ACTOR_ACTIONS.STAND, ACTOR_ACTIONS.WAIT])('%s passes the turn without changing stats', (action) => {
+		jest.spyOn(Math, 'random').mockReturnValue(0);
+		const { character, enemy } = useBattleStore.getState();
+		useBattleStore.getState().characterActions(action);
+		jest.advanceTimersByTime(700);
+		expect(useBattleStore.getState().character).toEqual(character);
+		expect(useBattleStore.getState().enemy).toEqual(enemy);
+		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.ENEMY_TURN);
+		jest.advanceTimersByTime(1400);
+		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.PLAYER_TURN);
+	});
+
+	it.each([
+		[0.49, 100],
+		[0.5, 90],
+	])('player evasion uses its percent chance and is consumed on attack (%s)', (roll, expectedHP) => {
+		const random = jest.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValue(roll);
+		const { character, setCharacterStats } = useBattleStore.getState();
+		setCharacterStats({ ...character, stats: { ...character.stats, evasion: 50 } });
+		useBattleStore.getState().characterActions(ACTOR_ACTIONS.EVADE);
+		jest.advanceTimersByTime(2100);
+		expect(random).toHaveBeenCalledTimes(2);
+		expect(useBattleStore.getState().character.stats.healPoints.current).toBe(expectedHP);
+		expect(useBattleStore.getState().totalDamage.enemy).toBe(100 - expectedHP);
+		expect(useBattleStore.getState().activeBattleEffects).toHaveLength(0);
+		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.PLAYER_TURN);
+	});
+
+	it('keeps player evasion through non-attacking turns until the next attack', () => {
+		jest.spyOn(Math, 'random').mockReturnValueOnce(0.3).mockReturnValueOnce(0).mockReturnValueOnce(0.49);
+		const { character, setCharacterStats } = useBattleStore.getState();
+		setCharacterStats({ ...character, stats: { ...character.stats, evasion: 50 } });
+		useBattleStore.getState().characterActions(ACTOR_ACTIONS.EVADE);
+		jest.advanceTimersByTime(2100);
+		expect(useBattleStore.getState().activeBattleEffects).toEqual(
+			expect.arrayContaining([expect.objectContaining({ actor: 'player', type: 'evasion' })]),
+		);
+		useBattleStore.getState().characterActions(ACTOR_ACTIONS.STAND);
+		jest.advanceTimersByTime(2100);
+		expect(useBattleStore.getState().character.stats.healPoints.current).toBe(100);
+		expect(useBattleStore.getState().activeBattleEffects.some(effect => effect.type === 'evasion')).toBe(false);
 	});
 });
 
@@ -183,6 +226,29 @@ describe('battle store enemy actions', () => {
 		expect(useBattleStore.getState().activeBattleEffects).toHaveLength(0);
 	});
 
+	it('keeps enemy evasion across non-attacking turns and consumes it only once', () => {
+		jest.spyOn(Math, 'random').mockReturnValue(0.3);
+		const { enemy, setEnemyStats } = useBattleStore.getState();
+		setEnemyStats({ ...enemy, stats: { ...enemy.stats, evasion: 100 } });
+		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.EVADE);
+		jest.advanceTimersByTime(700);
+		useBattleStore.getState().characterActions(ACTOR_ACTIONS.STAND);
+		jest.advanceTimersByTime(2100);
+		expect(useBattleStore.getState().activeBattleEffects).toEqual(
+			expect.arrayContaining([expect.objectContaining({ actor: 'enemy', type: 'evasion' })]),
+		);
+		const { character, setCharacterStats } = useBattleStore.getState();
+		setCharacterStats({ ...character, stats: { ...character.stats, attack: 30 } });
+		useBattleStore.getState().characterActions(ACTOR_ACTIONS.ATTACK);
+		jest.advanceTimersByTime(700);
+		expect(useBattleStore.getState().enemy.stats.healPoints.current).toBe(100);
+		expect(useBattleStore.getState().activeBattleEffects.some(effect => effect.type === 'evasion')).toBe(false);
+		jest.advanceTimersByTime(1400);
+		useBattleStore.getState().characterActions(ACTOR_ACTIONS.ATTACK);
+		jest.advanceTimersByTime(700);
+		expect(useBattleStore.getState().enemy.stats.healPoints.current).toBe(70);
+	});
+
 	it('cancels a pending enemy defense when the battle is reset', () => {
 		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.DEFENSE);
 		useBattleStore.getState().setDefaultState();
@@ -206,5 +272,35 @@ describe('battle store enemy actions', () => {
 		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.ENEMY_TURN);
 		expect(useBattleStore.getState().isActiveTurn).toBe(false);
 		expect(jest.getTimerCount()).toBe(0);
+	});
+
+	it.each([
+		[0, 0, 70],
+		[50, 0.49, 100],
+		[50, 0.5, 70],
+		[100, 0.99, 100],
+	])('enemy evasion %s%% against roll %s resolves the next player attack', (chance, roll, expectedHP) => {
+		jest.spyOn(Math, 'random').mockReturnValue(roll);
+		const { enemy, setEnemyStats } = useBattleStore.getState();
+		setEnemyStats({ ...enemy, stats: { ...enemy.stats, evasion: chance } });
+		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.EVADE);
+		jest.advanceTimersByTime(700);
+		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.PLAYER_TURN);
+		const { character, setCharacterStats } = useBattleStore.getState();
+		setCharacterStats({ ...character, stats: { ...character.stats, attack: 30 } });
+		useBattleStore.getState().characterActions(ACTOR_ACTIONS.ATTACK);
+		jest.advanceTimersByTime(700);
+		expect(useBattleStore.getState().enemy.stats.healPoints.current).toBe(expectedHP);
+		expect(useBattleStore.getState().totalDamage.character).toBe(100 - expectedHP);
+		expect(useBattleStore.getState().activeBattleEffects).toHaveLength(0);
+	});
+
+	it('ends the battle with victory when the enemy escapes', () => {
+		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.ESCAPE);
+		jest.runAllTimers();
+		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.PLAYER_WIN);
+		expect(useBattleStore.getState().isActiveTurn).toBe(false);
+		expect(useBattleStore.getState().battleMessages).toBeNull();
+		expect(useBattleStore.getState().enemy.stats.death).toBe(false);
 	});
 });

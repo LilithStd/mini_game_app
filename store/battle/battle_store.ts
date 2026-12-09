@@ -2,7 +2,7 @@ import {create} from 'zustand';
 import {persist, createJSONStorage} from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { EnemyStats, EnemyType, BossType } from '../enemy/enemy_store_types';
-import { getRandomEnumValue, getRandomNumber } from '@/constants/helpers';
+import { getChancePercent, getRandomEnumValue } from '@/constants/helpers';
 import { CharacterStats } from '../character_store';
 import { MultilanguageType } from '@/constants/global_types';
 import { LANGUAGE } from '../global_store';
@@ -59,6 +59,8 @@ const ENEMY_ACTIONS_PERCENT = {
 const IMPLEMENTED_ENEMY_ACTIONS = {
 	ATTACK: ENEMY_ACTION_TYPE.ATTACK,
 	DEFENSE: ENEMY_ACTION_TYPE.DEFENSE,
+	EVADE: ENEMY_ACTION_TYPE.EVADE,
+	ESCAPE: ENEMY_ACTION_TYPE.ESCAPE,
 } as const;
 
 type ImplementedEnemyAction = (typeof IMPLEMENTED_ENEMY_ACTIONS)[keyof typeof IMPLEMENTED_ENEMY_ACTIONS];
@@ -238,6 +240,16 @@ type ActiveBattleEffect = {
 	remainingTurns: number;
 };
 
+const resolveEvasion = (effects: ActiveBattleEffect[], actor: ACTOR, chance: number) => {
+	const hasEvasion = effects.some(effect => effect.actor === actor && effect.type === BATTLE_EFFECT.EVASION);
+	return {
+		evaded: hasEvasion && getChancePercent(Math.max(0, Math.min(100, chance))),
+		effects: hasEvasion
+			? effects.filter(effect => effect.actor !== actor || effect.type !== BATTLE_EFFECT.EVASION)
+			: effects,
+	};
+};
+
 const timers = new Set<ReturnType<typeof setTimeout>>();
 
 export interface BattleStoreInterface {
@@ -375,7 +387,10 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				if (phaseBattle !== PHASE_STATUS.PLAYER_TURN || isActiveTurn) return;
 				if (actionType !== ACTOR_ACTIONS.ATTACK &&
 					actionType !== ACTOR_ACTIONS.DEFENSE &&
-					actionType !== ACTOR_ACTIONS.ESCAPE) {
+					actionType !== ACTOR_ACTIONS.ESCAPE &&
+					actionType !== ACTOR_ACTIONS.EVADE &&
+					actionType !== ACTOR_ACTIONS.STAND &&
+					actionType !== ACTOR_ACTIONS.WAIT) {
 					console.warn(`Unsupported character action: ${actionType}`);
 					return;
 				}
@@ -386,12 +401,13 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				});
 
 				get().timeOut(() => {
-					const { character, enemy, totalDamage } = get();
+					const { character, enemy, totalDamage, activeBattleEffects } = get();
 
 					switch (actionType) {
 						case ACTOR_ACTIONS.ATTACK: {
 							const currentHP = enemy.stats.healPoints.current;
-							const newHP = Math.max(0, currentHP - character.stats.attack);
+							const { evaded, effects } = resolveEvasion(activeBattleEffects, ACTOR.ENEMY, enemy.stats.evasion);
+							const newHP = Math.max(0, currentHP - (evaded ? 0 : character.stats.attack));
 							set({
 								enemy: {
 									...enemy,
@@ -405,6 +421,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 									...totalDamage,
 									character: totalDamage.character + currentHP - newHP,
 								},
+								activeBattleEffects: effects,
 								phaseBattle: newHP <= 0 ? PHASE_STATUS.PLAYER_WIN : PHASE_STATUS.ENEMY_TURN,
 							});
 							break;
@@ -424,6 +441,19 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						case ACTOR_ACTIONS.ESCAPE:
 							set({ phaseBattle: PHASE_STATUS.PLAYER_RETREAT });
 							break;
+						case ACTOR_ACTIONS.EVADE:
+							get().setActiveBattleEffects({
+								id: `${ACTOR.PLAYER}-${BATTLE_EFFECT.EVASION}`,
+								actor: ACTOR.PLAYER,
+								type: BATTLE_EFFECT.EVASION,
+								remainingTurns: 1,
+							});
+							set({ phaseBattle: PHASE_STATUS.ENEMY_TURN });
+							break;
+						case ACTOR_ACTIONS.STAND:
+						case ACTOR_ACTIONS.WAIT:
+							set({ phaseBattle: PHASE_STATUS.ENEMY_TURN });
+							break;
 					}
 
 					get().updateActiveBattleEffects(ACTOR.PLAYER);
@@ -439,7 +469,10 @@ export const useBattleStore = create<BattleStoreInterface>()(
 			enemyActions: (type) => {
 				const { phaseBattle, isActiveTurn } = get();
 				if (phaseBattle !== PHASE_STATUS.ENEMY_TURN || isActiveTurn) return;
-				if (type !== ENEMY_ACTION_TYPE.ATTACK && type !== ENEMY_ACTION_TYPE.DEFENSE) {
+				if (type !== ENEMY_ACTION_TYPE.ATTACK &&
+					type !== ENEMY_ACTION_TYPE.DEFENSE &&
+					type !== ENEMY_ACTION_TYPE.EVADE &&
+					type !== ENEMY_ACTION_TYPE.ESCAPE) {
 					console.warn(`Unsupported enemy action: ${type}`);
 					return;
 				}
@@ -451,12 +484,13 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				});
 
 				get().timeOut(() => {
-					const { character, enemy, totalDamage } = get();
+					const { character, enemy, totalDamage, activeBattleEffects } = get();
 
 					switch (type) {
 						case ENEMY_ACTION_TYPE.ATTACK: {
 							const currentHP = character.stats.healPoints.current;
-							const newHP = Math.max(0, currentHP - enemy.stats.attack);
+							const { evaded, effects } = resolveEvasion(activeBattleEffects, ACTOR.PLAYER, character.stats.evasion);
+							const newHP = Math.max(0, currentHP - (evaded ? 0 : enemy.stats.attack));
 							set({
 								character: {
 									...character,
@@ -470,6 +504,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 									...totalDamage,
 									enemy: totalDamage.enemy + currentHP - newHP,
 								},
+								activeBattleEffects: effects,
 								phaseBattle: newHP <= 0 ? PHASE_STATUS.PLAYER_LOSE : PHASE_STATUS.PLAYER_TURN,
 							});
 							break;
@@ -491,6 +526,18 @@ export const useBattleStore = create<BattleStoreInterface>()(
 								}],
 								phaseBattle: PHASE_STATUS.PLAYER_TURN,
 							}));
+							break;
+						case ENEMY_ACTION_TYPE.EVADE:
+							get().setActiveBattleEffects({
+								id: `${ACTOR.ENEMY}-${BATTLE_EFFECT.EVASION}`,
+								actor: ACTOR.ENEMY,
+								type: BATTLE_EFFECT.EVASION,
+								remainingTurns: 1,
+							});
+							set({ phaseBattle: PHASE_STATUS.PLAYER_TURN });
+							break;
+						case ENEMY_ACTION_TYPE.ESCAPE:
+							set({ phaseBattle: PHASE_STATUS.PLAYER_WIN });
 							break;
 					}
 
@@ -522,7 +569,8 @@ export const useBattleStore = create<BattleStoreInterface>()(
 				set(state => ({
 					activeBattleEffects: state.activeBattleEffects
 						.map(effect =>
-							effect.actor === actor
+							// Evasion is consumed by the next incoming attack, not by a turn.
+							effect.actor === actor && effect.type !== BATTLE_EFFECT.EVASION
 								? {
 									...effect,
 									remainingTurns: effect.remainingTurns - 1,
