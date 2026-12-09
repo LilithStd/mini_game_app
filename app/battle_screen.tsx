@@ -80,6 +80,7 @@ export default function Battle_Screen() {
     // initialization Battle screen
     useEffect(() => {
         startBattle(characterStats, enemyStats);
+        return () => useBattleStore.getState().clearTimeout();
     }, []);
     // console.log(isActiveTurn);
     const handleRetreatButton = () => {
