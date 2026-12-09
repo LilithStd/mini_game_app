@@ -188,17 +188,6 @@ export default function Battle_Screen() {
         callBack: handleDefaultBattle
     }
 
-    // const currentObjectModalSettings = useMemo(() => {
-    //     switch (battlePhaseBattle) {
-    //         case PHASE_STATUS.PLAYER_WIN:
-    //             return objectVictoryModalSettings;
-    //         case PHASE_STATUS.PLAYER_LOSE:
-    //             return objectLoseModalSettings;
-    //         default:
-    //             return objectModalSettings;
-    //     }
-    // }, [battlePhaseBattle]);
-
 
 
     // console.log(currentObjectModalSettings);
