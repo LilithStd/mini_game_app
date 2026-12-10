@@ -12,6 +12,7 @@ interface ButtonBlockProps {
         handleAttackPress: () => void;
         handleDefensePress: () => void; 
         handleEvasionPress: () => void;
+        handleStandPress: () => void;
         handleHealthPress: () => void;
         handleRetreatPress: () => void;
         handleItemsPress: () => void;
@@ -126,7 +127,7 @@ export default function ButtonBlock({ isActiveTurn, isItemsActive, activeConsumb
                                 <TouchableOpacity
                                     style={[styles.button, { marginLeft: 150 }]}
                                     disabled={isActiveTurn}
-                                    onPress={callbacks.handleEvasionPress}
+                                    onPress={callbacks.handleStandPress}
                                 >
                                     <ImageBackground
                                         source={isActiveTurn ? buttonDisabled : buttonOrange}

@@ -250,6 +250,12 @@ const resolveEvasion = (effects: ActiveBattleEffect[], actor: ACTOR, chance: num
 	};
 };
 
+const calculateDamage = (effects: ActiveBattleEffect[], target: ACTOR, attack: number, defense: number) => {
+	const isDefending = effects.some(effect => effect.actor === target && effect.type === BATTLE_EFFECT.DEFENSE);
+	const effectiveDefense = isDefending ? defense * DEFENSE_MULTIPLIER : defense;
+	return Math.max(1, Math.round(attack - effectiveDefense));
+};
+
 const timers = new Set<ReturnType<typeof setTimeout>>();
 
 export interface BattleStoreInterface {
@@ -395,6 +401,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 					return;
 				}
 
+				get().updateActiveBattleEffects(ACTOR.PLAYER);
 				set({
 					isActiveTurn: true,
 					battleMessages: { actor: ACTOR.PLAYER, type: actionType },
@@ -407,7 +414,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						case ACTOR_ACTIONS.ATTACK: {
 							const currentHP = enemy.stats.healPoints.current;
 							const { evaded, effects } = resolveEvasion(activeBattleEffects, ACTOR.ENEMY, enemy.stats.evasion);
-							const newHP = Math.max(0, currentHP - (evaded ? 0 : character.stats.attack));
+							const newHP = Math.max(0, currentHP - (evaded ? 0 : calculateDamage(activeBattleEffects, ACTOR.ENEMY, character.stats.attack, enemy.stats.defense)));
 							set({
 								enemy: {
 									...enemy,
@@ -427,16 +434,13 @@ export const useBattleStore = create<BattleStoreInterface>()(
 							break;
 						}
 						case ACTOR_ACTIONS.DEFENSE:
-							set({
-								character: {
-									...character,
-									stats: {
-										...character.stats,
-										defense: character.stats.defense * DEFENSE_MULTIPLIER,
-									},
-								},
-								phaseBattle: PHASE_STATUS.ENEMY_TURN,
+							get().setActiveBattleEffects({
+								id: `${ACTOR.PLAYER}-${BATTLE_EFFECT.DEFENSE}`,
+								actor: ACTOR.PLAYER,
+								type: BATTLE_EFFECT.DEFENSE,
+								remainingTurns: 1,
 							});
+							set({ phaseBattle: PHASE_STATUS.ENEMY_TURN });
 							break;
 						case ACTOR_ACTIONS.ESCAPE:
 							set({ phaseBattle: PHASE_STATUS.PLAYER_RETREAT });
@@ -456,7 +460,6 @@ export const useBattleStore = create<BattleStoreInterface>()(
 							break;
 					}
 
-					get().updateActiveBattleEffects(ACTOR.PLAYER);
 					set({ battleMessages: null, isActiveTurn: false });
 
 					if (get().phaseBattle === PHASE_STATUS.ENEMY_TURN) {
@@ -490,7 +493,7 @@ export const useBattleStore = create<BattleStoreInterface>()(
 						case ENEMY_ACTION_TYPE.ATTACK: {
 							const currentHP = character.stats.healPoints.current;
 							const { evaded, effects } = resolveEvasion(activeBattleEffects, ACTOR.PLAYER, character.stats.evasion);
-							const newHP = Math.max(0, currentHP - (evaded ? 0 : enemy.stats.attack));
+							const newHP = Math.max(0, currentHP - (evaded ? 0 : calculateDamage(activeBattleEffects, ACTOR.PLAYER, enemy.stats.attack, character.stats.defense)));
 							set({
 								character: {
 									...character,
@@ -510,22 +513,13 @@ export const useBattleStore = create<BattleStoreInterface>()(
 							break;
 						}
 						case ENEMY_ACTION_TYPE.DEFENSE:
-							set(state => ({
-								enemy: {
-									...state.enemy,
-									stats: {
-										...state.enemy.stats,
-										defense: state.enemy.stats.defense * DEFENSE_MULTIPLIER,
-									},
-								},
-								activeBattleEffects: [...state.activeBattleEffects, {
-									id: Date.now().toString(),
-									actor: ACTOR.ENEMY,
-									type: BATTLE_EFFECT.DEFENSE,
-									remainingTurns: 1,
-								}],
-								phaseBattle: PHASE_STATUS.PLAYER_TURN,
-							}));
+							get().setActiveBattleEffects({
+								id: `${ACTOR.ENEMY}-${BATTLE_EFFECT.DEFENSE}`,
+								actor: ACTOR.ENEMY,
+								type: BATTLE_EFFECT.DEFENSE,
+								remainingTurns: 1,
+							});
+							set({ phaseBattle: PHASE_STATUS.PLAYER_TURN });
 							break;
 						case ENEMY_ACTION_TYPE.EVADE:
 							get().setActiveBattleEffects({

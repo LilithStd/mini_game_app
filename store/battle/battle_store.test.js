@@ -10,7 +10,7 @@ describe('battle store character actions', () => {
 		useBattleStore.getState().setDefaultState();
 		const { character, enemy, startBattle } = useBattleStore.getState();
 		startBattle(
-			{ ...character, stats: { ...character.stats, attack: 30, defense: 10 } },
+			{ ...character, stats: { ...character.stats, attack: 30, defense: 0 } },
 			{ ...enemy, stats: { ...enemy.stats, attack: 10 } },
 		);
 	});
@@ -58,7 +58,10 @@ describe('battle store character actions', () => {
 	it('defends or retreats after the action delay', () => {
 		useBattleStore.getState().characterActions(ACTOR_ACTIONS.DEFENSE);
 		jest.advanceTimersByTime(700);
-		expect(useBattleStore.getState().character.stats.defense).toBe(15);
+		expect(useBattleStore.getState().character.stats.defense).toBe(0);
+		expect(useBattleStore.getState().activeBattleEffects).toEqual([
+			expect.objectContaining({ actor: 'player', type: 'defense' }),
+		]);
 		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.ENEMY_TURN);
 
 		const { character, enemy, startBattle } = useBattleStore.getState();
@@ -67,6 +70,23 @@ describe('battle store character actions', () => {
 		jest.runAllTimers();
 		expect(useBattleStore.getState().phaseBattle).toBe(PHASE_STATUS.PLAYER_RETREAT);
 		expect(useBattleStore.getState().isActiveTurn).toBe(false);
+	});
+
+	it('reduces the next enemy hit by the boosted defense and drops the effect afterwards', () => {
+		jest.spyOn(Math, 'random').mockReturnValue(0);
+		const { character, enemy, startBattle } = useBattleStore.getState();
+		startBattle(
+			{ ...character, stats: { ...character.stats, defense: 4 } },
+			{ ...enemy, stats: { ...enemy.stats, attack: 10 } },
+		);
+		useBattleStore.getState().characterActions(ACTOR_ACTIONS.DEFENSE);
+		jest.advanceTimersByTime(2100);
+		expect(useBattleStore.getState().character.stats.healPoints.current).toBe(96);
+		expect(useBattleStore.getState().activeBattleEffects).toHaveLength(1);
+		useBattleStore.getState().characterActions(ACTOR_ACTIONS.STAND);
+		expect(useBattleStore.getState().activeBattleEffects).toHaveLength(0);
+		jest.advanceTimersByTime(2100);
+		expect(useBattleStore.getState().character.stats.healPoints.current).toBe(90);
 	});
 
 	it('uses the latest stats when the delayed action executes', () => {
@@ -82,7 +102,7 @@ describe('battle store character actions', () => {
 		for (let turn = 0; turn < 3; turn++) {
 			useBattleStore.getState().characterActions(ACTOR_ACTIONS.DEFENSE);
 			jest.advanceTimersByTime(2100);
-			expect(useBattleStore.getState().activeBattleEffects).toHaveLength(1);
+			expect(useBattleStore.getState().activeBattleEffects).toHaveLength(2);
 		}
 	});
 
@@ -169,7 +189,7 @@ describe('battle store enemy actions', () => {
 		const { character, enemy, startBattle } = useBattleStore.getState();
 		startBattle(
 			character,
-			{ ...enemy, stats: { ...enemy.stats, attack: 10, defense: 10 } },
+			{ ...enemy, stats: { ...enemy.stats, attack: 10, defense: 0 } },
 		);
 		useBattleStore.getState().setPhaseBattle(PHASE_STATUS.ENEMY_TURN);
 	});
@@ -215,7 +235,7 @@ describe('battle store enemy actions', () => {
 		useBattleStore.getState().enemyActions(ENEMY_ACTION_TYPE.DEFENSE);
 		expect(useBattleStore.getState().activeBattleEffects).toHaveLength(0);
 		jest.advanceTimersByTime(700);
-		expect(useBattleStore.getState().enemy.stats.defense).toBe(15);
+		expect(useBattleStore.getState().enemy.stats.defense).toBe(0);
 		expect(useBattleStore.getState().activeBattleEffects).toEqual([
 			expect.objectContaining({ actor: 'enemy', type: 'defense', remainingTurns: 1 }),
 		]);
