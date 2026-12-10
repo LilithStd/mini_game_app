@@ -242,7 +242,7 @@ export default function Battle_Screen() {
                         </View>
                         <View style={styles.buttonBlockContainer}>
                             <ButtonBlock
-                                isActiveTurn={isActiveTurn}
+                                isActiveTurn={isActiveTurn || battlePhaseBattle !== PHASE_STATUS.PLAYER_TURN}
                                 isItemsActive={isItemsActive}
                                 activeConsumbles={activeConsumbles}
                                 callbacks={callbacks}
