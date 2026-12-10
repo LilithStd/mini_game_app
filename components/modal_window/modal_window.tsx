@@ -221,13 +221,14 @@ export default function ModalWindow({ objectSetting, onClose }: ModalWindowProps
             </View>
         )
     }
+    const isCloseHidden = currentTypeModal === VARIANTS_MODAL_WINDOW.LOSE || currentTypeModal === VARIANTS_MODAL_WINDOW.RETREAT;
     const ButtonModalWindow = () => {
         return (
             <View 
                 style={[
                 styles.buttonContainer,
                 {
-                    justifyContent: currentTypeModal === VARIANTS_MODAL_WINDOW.LOSE
+                    justifyContent: isCloseHidden
                         ? 'center'
                         : 'space-between',
                 },
@@ -244,7 +245,7 @@ export default function ModalWindow({ objectSetting, onClose }: ModalWindowProps
                                 <Text style={styles.buttonText}>Continue</Text>
                             </ImageBackground>
                         </TouchableOpacity>
-                        {currentTypeModal !== VARIANTS_MODAL_WINDOW.LOSE && 
+                        {!isCloseHidden && 
                         <TouchableOpacity
                             onPress={onClose}
                             
@@ -307,7 +308,7 @@ export default function ModalWindow({ objectSetting, onClose }: ModalWindowProps
             animationType="fade"
             transparent
             visible
-            onRequestClose={onClose}
+            onRequestClose={currentTypeModal === VARIANTS_MODAL_WINDOW.RETREAT ? () => {} : onClose}
         >
      
             <View
