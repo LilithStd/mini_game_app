@@ -70,7 +70,6 @@ export default function Battle_Screen() {
     const [enemyAction, setEnemyAction] = useState<ActionsTypes>(ACTIONS.NOTHING)
     const [activeConsumbles, setActiveConsumbles] = useState<ConsumableType[]>([])
     const [currentTypeBattle, setCurrentTypeBattle] = useState<BATTLE_TYPE>(BATTLE_TYPE.DEFAULT)
-    const [confirmRetreat, setConfirmRetreat] = useState(false)
 
     //
     const goToMain = useGoToMain();
@@ -90,7 +89,9 @@ export default function Battle_Screen() {
     }, [battlePhaseBattle]);
 
     useEffect(() => {
-        if (currentPhaseBattle === PHASE_STATUS.PLAYER_LOSE || currentPhaseBattle === PHASE_STATUS.PLAYER_WIN) {
+        if (currentPhaseBattle === PHASE_STATUS.PLAYER_LOSE ||
+            currentPhaseBattle === PHASE_STATUS.PLAYER_WIN ||
+            currentPhaseBattle === PHASE_STATUS.PLAYER_RETREAT) {
             handleRetreatButton();
         }
     }, [currentPhaseBattle]);
@@ -100,12 +101,9 @@ export default function Battle_Screen() {
             if (allowExitRef.current) return;
             event.preventDefault();
             handleRetreatButton();
-            if(confirmRetreat) {
-                navigation.dispatch(event.data.action);
-            }
         });
         return unsubscribe;
-    }, [navigation, confirmRetreat]);
+    }, [navigation]);
 
 
         if (!isInitialized) {
@@ -149,12 +147,6 @@ export default function Battle_Screen() {
     }
 
     const handleDefaultBattle = () => {
-        setDefaultState();
-        setDefaultCharacterStats();
-        setDefaultEnemyStats();
-        setPhaseBattle(PHASE_STATUS.DEFAULT);
-        allowExitRef.current = true;
-        goToMain();
     }
 
     const handleRetreatConfirm = () => {
@@ -199,9 +191,16 @@ export default function Battle_Screen() {
         handleDefensePress: () => {
             characterActions(ACTOR_ACTIONS.DEFENSE);
         },
-        handleEvasionPress: () => {},
+        handleEvasionPress: () => {
+            characterActions(ACTOR_ACTIONS.EVADE);
+        },
+        handleStandPress: () => {
+            characterActions(ACTOR_ACTIONS.STAND);
+        },
         handleHealthPress: () => {},
-        handleRetreatPress: () => {},
+        handleRetreatPress: () => {
+            characterActions(ACTOR_ACTIONS.ESCAPE);
+        },
         handleItemsPress: () => {
             setIsItemsActive(!isItemsActive);
         },
