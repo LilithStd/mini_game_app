@@ -257,6 +257,7 @@ const CharacterEquipDefault = {
 
 export type CharacterEquip = {
 	weapon: {
+		id?: string;
 		name: string;
 		stats: {
 			attack: number;
@@ -269,6 +270,7 @@ export type CharacterEquip = {
 	};
 	armor: {
 		body: {
+			id?: string;
 			name: string;
 			stats: {
 				defense: number;
@@ -279,6 +281,7 @@ export type CharacterEquip = {
 			};
 		};
 		helmet: {
+			id?: string;
 			name: string;
 			stats: {
 				defense: number;
@@ -289,6 +292,7 @@ export type CharacterEquip = {
 			};
 		};
 		boots: {
+			id?: string;
 			name: string;
 			stats: {
 				defense: number;
@@ -358,6 +362,18 @@ export type UpdateItemStats = {
 	healPoints?: { current: number; max: number; };
 };
 
+type EquipItem = {id: string; name: string; stats: UpdateItemStats};
+
+const equipmentStatKeys = [
+	'attack',
+	'defense',
+	'accuracy',
+	'criticalRate',
+	'criticalDamage',
+	'evasion',
+	'reduceCriticalDamage',
+] as const;
+
 export interface CharacterStoreInterface {
 	default_state: boolean;
 	character_pull: CharacterStats[];
@@ -366,7 +382,8 @@ export interface CharacterStoreInterface {
 	characterEquip: CharacterEquip;
 	characterEquipUpdate: (
 		updateEquipRequest: string,
-		updateEquipItem: {id: string; name: string; stats: UpdateItemStats},
+		updateEquipItem: EquipItem,
+		previousEquipItem?: EquipItem,
 	) => void;
 	characterInventoryUpdate: (item: CharacterInventoryType[]) => void;
 	updateCharacterStats: (
@@ -385,168 +402,77 @@ export const useCharacterStore = create<CharacterStoreInterface>()(
 			characterStats: CharacterDefaultStats,
 			characterInventory: [],
 			characterEquip: CharacterEquipDefault,
-			characterEquipUpdate: (updateEquipRequest, updateEquipItem) =>
-				set((state) => {
-					const updatedCharacterEquip = {...state.characterEquip};
-					switch (updateEquipRequest) {
-						case INVENTORY_ITEM_TYPE.WEAPON:
-							{
-								const isEquipped =
-									updatedCharacterEquip.weapon.name === updateEquipItem.name;
+			characterEquipUpdate: (updateEquipRequest, updateEquipItem, previousEquipItem) => {
+				const state = get();
+				if (typeof updateEquipItem?.id !== 'string' || !updateEquipItem.id.trim() ||
+					typeof updateEquipItem.name !== 'string' || !updateEquipItem.name.trim() ||
+					!updateEquipItem.stats || typeof updateEquipItem.stats !== 'object') {
+					console.warn('Некорректный предмет экипировки');
+					return;
+				}
+				const armorSlot = updateEquipRequest === INVENTORY_ITEM_ARMOR_SUBTYPE.HELMET ||
+					updateEquipRequest === INVENTORY_ITEM_ARMOR_SUBTYPE.BODY ||
+					updateEquipRequest === INVENTORY_ITEM_ARMOR_SUBTYPE.BOOTS
+					? updateEquipRequest : undefined;
+				if (updateEquipRequest !== INVENTORY_ITEM_TYPE.WEAPON && !armorSlot) {
+					console.warn(`Неподдерживаемый запрос обновления: ${updateEquipRequest}`);
+					return;
+				}
+				const equipped = armorSlot
+					? state.characterEquip.armor[armorSlot]
+					: state.characterEquip.weapon;
+				const isEquipped = equipped.id
+					? equipped.id === updateEquipItem.id
+					: equipped.name !== '' && equipped.name === updateEquipItem.name;
 
-								// Сбрасываем или устанавливаем новый предмет
-								updatedCharacterEquip.weapon.name = isEquipped
-									? ''
-									: updateEquipItem.name;
-
-								// Коэффициент для прибавления или вычитания характеристик
-								const multiplier = isEquipped ? -1 : 1;
-
-								// Обновление характеристик
-								Object.entries(updateEquipItem.stats).forEach(
-									([key, value]) => {
-										const statValue =
-											typeof value === 'number' ? value * multiplier : 0;
-										get().updateCharacterStats(
-											key as UPDATE_CHARACTER_STATS,
-											statValue,
-										);
-									},
-								);
-							}
-							// if (updatedCharacterEquip.weapon.name === updateEquipItem.name) {
-							// 	updatedCharacterEquip.weapon.name = '';
-							// } else {
-							// 	updatedCharacterEquip.weapon.name = updateEquipItem.name;
-							// }
-							break;
-						case INVENTORY_ITEM_ARMOR_SUBTYPE.HELMET:
-							{
-								const isEquipped =
-									updatedCharacterEquip.armor.helmet.name ===
-									updateEquipItem.name;
-
-								// Сбрасываем или устанавливаем новый предмет
-								updatedCharacterEquip.armor.helmet.name = isEquipped
-									? ''
-									: updateEquipItem.name;
-
-								// Коэффициент для прибавления или вычитания характеристик
-								const multiplier = isEquipped ? -1 : 1;
-
-								// Обновление характеристик
-								Object.entries(updateEquipItem.stats).forEach(
-									([key, value]) => {
-										const statValue =
-											typeof value === 'number' ? value * multiplier : 0;
-										get().updateCharacterStats(
-											key as UPDATE_CHARACTER_STATS,
-											statValue,
-										);
-									},
-								);
-							}
-							// if (
-							// 	updatedCharacterEquip.armor.helmet.name === updateEquipItem.name
-							// ) {
-							// 	updatedCharacterEquip.armor.helmet.name = '';
-							// 	get().updateCharacterStats(
-							// 		UPDATE_CHARACTER_STATS.DEFENSE,
-							// 		updateEquipItem.stats.defense
-							// 			? -updateEquipItem.stats.defense
-							// 			: 0,
-							// 	);
-							// } else {
-							// 	updatedCharacterEquip.armor.helmet.name = updateEquipItem.name;
-							// 	get().updateCharacterStats(
-							// 		UPDATE_CHARACTER_STATS.DEFENSE,
-							// 		updateEquipItem.stats.defense
-							// 			? updateEquipItem.stats.defense
-							// 			: 0,
-							// 	);
-							// }
-							break;
-
-						case INVENTORY_ITEM_ARMOR_SUBTYPE.BODY:
-							{
-								const isEquipped =
-									updatedCharacterEquip.armor.body.name ===
-									updateEquipItem.name;
-
-								// Сбрасываем или устанавливаем новый предмет
-								updatedCharacterEquip.armor.body.name = isEquipped
-									? ''
-									: updateEquipItem.name;
-
-								// Коэффициент для прибавления или вычитания характеристик
-								const multiplier = isEquipped ? -1 : 1;
-
-								// Обновление характеристик
-								Object.entries(updateEquipItem.stats).forEach(
-									([key, value]) => {
-										const statValue =
-											typeof value === 'number' ? value * multiplier : 0;
-										get().updateCharacterStats(
-											key as UPDATE_CHARACTER_STATS,
-											statValue,
-										);
-									},
-								);
-							}
-							// if (
-							// 	updatedCharacterEquip.armor.body.name === updateEquipItem.name
-							// ) {
-							// 	updatedCharacterEquip.armor.body.name = '';
-							// 	get().updateCharacterStats(
-							// 		UPDATE_CHARACTER_STATS.DEFENSE,
-							// 		updateEquipItem.stats.defense
-							// 			? -updateEquipItem.stats.defense
-							// 			: 0,
-							// 	);
-							// } else {
-							// 	updatedCharacterEquip.armor.body.name = updateEquipItem.name;
-							// 	get().updateCharacterStats(
-							// 		UPDATE_CHARACTER_STATS.DEFENSE,
-							// 		updateEquipItem.stats.defense
-							// 			? updateEquipItem.stats.defense
-							// 			: 0,
-							// 	);
-							// }
-
-							break;
-
-						case INVENTORY_ITEM_ARMOR_SUBTYPE.BOOTS: {
-							const isEquipped =
-								updatedCharacterEquip.armor.boots.name === updateEquipItem.name;
-
-							// Сбрасываем или устанавливаем новый предмет
-							updatedCharacterEquip.armor.boots.name = isEquipped
-								? ''
-								: updateEquipItem.name;
-
-							// Коэффициент для прибавления или вычитания характеристик
-							const multiplier = isEquipped ? -1 : 1;
-
-							// Обновление характеристик
-							Object.entries(updateEquipItem.stats).forEach(([key, value]) => {
-								const statValue =
-									typeof value === 'number' ? value * multiplier : 0;
-								get().updateCharacterStats(
-									key as UPDATE_CHARACTER_STATS,
-									statValue,
-								);
-							});
-
-							break;
+				// Old saves contain the item's name but not its applied stats.
+				const legacyItem = isEquipped ? updateEquipItem : previousEquipItem;
+				if (equipped.name && !equipped.id && legacyItem?.name !== equipped.name) {
+					console.warn(`Не найдены характеристики экипированного предмета: ${equipped.name}`);
+					return;
+				}
+				const previousStats: UpdateItemStats | undefined = equipped.name
+					? (equipped.id ? equipped.stats : legacyItem?.stats)
+					: undefined;
+				if (equipped.name && (!previousStats || typeof previousStats !== 'object')) {
+					console.warn(`Не найдены характеристики экипированного предмета: ${equipped.name}`);
+					return;
+				}
+				const nextStats = isEquipped ? undefined : updateEquipItem.stats;
+				for (const key of equipmentStatKeys) {
+					for (const value of [previousStats?.[key], nextStats?.[key]]) {
+						if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value))) {
+							console.warn(`Некорректная характеристика экипировки: ${key}`);
+							return;
 						}
-
-						default:
-							console.warn(
-								`Неподдерживаемый запрос обновления: ${updateEquipRequest}`,
-							);
 					}
-					return {characterEquip: updatedCharacterEquip};
-				}),
+				}
+				const stats = {...state.characterStats.stats};
+				for (const key of equipmentStatKeys) {
+					stats[key] += (nextStats?.[key] ?? 0) - (previousStats?.[key] ?? 0);
+				}
+				const characterEquip = armorSlot
+					? {
+						...state.characterEquip,
+						armor: {
+							...state.characterEquip.armor,
+							[armorSlot]: isEquipped ? CharacterEquipDefault.armor[armorSlot] : {
+								id: updateEquipItem.id,
+								name: updateEquipItem.name,
+								stats: {...CharacterEquipDefault.armor[armorSlot].stats, ...updateEquipItem.stats},
+							},
+						},
+					}
+					: {
+						...state.characterEquip,
+						weapon: isEquipped ? CharacterEquipDefault.weapon : {
+							id: updateEquipItem.id,
+							name: updateEquipItem.name,
+							stats: {...CharacterEquipDefault.weapon.stats, ...updateEquipItem.stats},
+						},
+					};
+				set({characterEquip, characterStats: {...state.characterStats, stats}});
+			},
 			characterInventoryUpdate: (items: CharacterInventoryType[]) =>
 				set((state) => {
 					const updatedInventory = [...state.characterInventory];
