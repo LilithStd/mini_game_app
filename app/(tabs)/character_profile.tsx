@@ -353,11 +353,21 @@ export default function CharacterProfile() {
                                             renderItem={({ item }) => (
                                                 <TouchableOpacity
                                                     onPress={() => {
+                                                        const equippedName = currentTypeModal.name === INVENTORY_ITEM_TYPE.WEAPON
+                                                            ? characterEquipCurrent.weapon.name
+                                                            : currentTypeModal.name === INVENTORY_ITEM_ARMOR_SUBTYPE.HELMET
+                                                                ? characterEquipCurrent.armor.helmet.name
+                                                                : currentTypeModal.name === INVENTORY_ITEM_ARMOR_SUBTYPE.BODY
+                                                                    ? characterEquipCurrent.armor.body.name
+                                                                    : characterEquipCurrent.armor.boots.name;
+                                                        const previousItem = currentTypeModal.name === INVENTORY_ITEM_TYPE.WEAPON
+                                                            ? weaponItems.find(weapon => weapon.name === equippedName)
+                                                            : armorsItems.find(armor => armor.name === equippedName && armor.subType === currentTypeModal.name);
                                                         characterEquipUpdate(currentTypeModal.name, {
                                                             id: item.id,
                                                             name: item.name,
                                                             stats: item.stats
-                                                        });
+                                                        }, previousItem);
                                                         closeModal();
                                                     }}
                                                 >
