@@ -20,6 +20,7 @@ export enum SKILL_ATTRIBUTE {
 	HOLY = 'holy',
 	DARK = 'dark',
 	EARTH = 'earth',
+	PHYSICAL = 'physical',
 }
 
 export enum SKILL_ACTOR {
@@ -34,6 +35,8 @@ export type SkillType = {
 	description: SkillLocalizedText;
 	atribute: SKILL_ATTRIBUTE;
 	type: SKILL_TYPE;
+	// HEAL restores health; DEBUFF deals damage per tick; ATTACK deals damage. Null means unconfigured.
+	powerByLevel: [number, number, number, number, number] | null;
 };
 
 export type SkillRequest = {
@@ -59,7 +62,7 @@ const isLocalizedText = (value: unknown): value is SkillLocalizedText =>
 	'lv' in value && typeof value.lv === 'string' &&
 	'ru' in value && typeof value.ru === 'string';
 
-const isSkill = (value: unknown): value is SkillType =>
+const isSkillMetadata = (value: unknown): value is Omit<SkillType, 'powerByLevel'> =>
 	typeof value === 'object' && value !== null &&
 	'id' in value && typeof value.id === 'string' &&
 	'label' in value && typeof value.label === 'string' &&
@@ -68,6 +71,12 @@ const isSkill = (value: unknown): value is SkillType =>
 	'atribute' in value && Object.values(SKILL_ATTRIBUTE).some(attribute => attribute === value.atribute) &&
 	'type' in value && (value.type === SKILL_TYPE.ATTACK ||
 		value.type === SKILL_TYPE.DEBUFF || value.type === SKILL_TYPE.HEAL);
+
+const isSkill = (value: unknown): value is SkillType =>
+	isSkillMetadata(value) && 'powerByLevel' in value &&
+	(value.powerByLevel === null ||
+		(Array.isArray(value.powerByLevel) && value.powerByLevel.length === 5 &&
+			value.powerByLevel.every(power => typeof power === 'number' && Number.isFinite(power) && power >= 0)));
 
 const initialSkills: SkillType[] = [
 	{
@@ -81,6 +90,7 @@ const initialSkills: SkillType[] = [
 		},
 		atribute: SKILL_ATTRIBUTE.FIRE,
 		type: SKILL_TYPE.ATTACK,
+		powerByLevel: [15, 20, 25, 30, 35],
 	},
 	{
 		id: 'heal',
@@ -93,6 +103,7 @@ const initialSkills: SkillType[] = [
 		},
 		atribute: SKILL_ATTRIBUTE.HOLY,
 		type: SKILL_TYPE.HEAL,
+		powerByLevel: [15, 20, 25, 30, 35],
 	},
 	{
 		id: 'strong-strike',
@@ -103,8 +114,9 @@ const initialSkills: SkillType[] = [
 			lv: 'Spēcīgi uzbrūk ienaidniekam.',
 			ru: 'Наносит врагу сильный удар.',
 		},
-		atribute: SKILL_ATTRIBUTE.NONE,
+		atribute: SKILL_ATTRIBUTE.PHYSICAL,
 		type: SKILL_TYPE.ATTACK,
+		powerByLevel: [18, 24, 30, 36, 42],
 	},
 	{
 		id: 'poison',
@@ -117,6 +129,7 @@ const initialSkills: SkillType[] = [
 		},
 		atribute: SKILL_ATTRIBUTE.DARK,
 		type: SKILL_TYPE.DEBUFF,
+		powerByLevel: [3, 4, 5, 6, 7],
 	},
 	{
 		id: 'earthquake',
@@ -129,6 +142,7 @@ const initialSkills: SkillType[] = [
 		},
 		atribute: SKILL_ATTRIBUTE.EARTH,
 		type: SKILL_TYPE.ATTACK,
+		powerByLevel: [20, 26, 32, 38, 44],
 	},
 ];
 
@@ -159,11 +173,24 @@ export const useSkillsStore = create<SkillsStoreInterface>()(
 			merge: (persistedState, currentState) => {
 				if (persistedState == null) return currentState;
 				if (typeof persistedState !== 'object' || !('skills' in persistedState) ||
-					!Array.isArray(persistedState.skills) ||
-					!persistedState.skills.every(isSkill)) {
+					!Array.isArray(persistedState.skills)) {
 					throw new Error('Invalid persisted skills');
 				}
-				const savedSkills: SkillType[] = persistedState.skills;
+				const savedSkills: SkillType[] = persistedState.skills.map((skill: unknown) => {
+					if (!isSkillMetadata(skill)) throw new Error('Invalid persisted skill');
+					const initialSkill = initialSkills.find(initial => initial.id === skill.id);
+					if (!('powerByLevel' in skill)) {
+						if (!initialSkill) console.warn(`Missing level values for persisted skill: ${skill.id}`);
+						return {
+							...skill,
+							atribute: skill.id === 'strong-strike' && skill.atribute === SKILL_ATTRIBUTE.NONE
+								? SKILL_ATTRIBUTE.PHYSICAL : skill.atribute,
+							powerByLevel: initialSkill ? initialSkill.powerByLevel : null,
+						};
+					}
+					if (!isSkill(skill)) throw new Error(`Invalid level values for persisted skill: ${skill.id}`);
+					return skill;
+				});
 				return {
 					...currentState,
 					skills: [
