@@ -46,7 +46,7 @@ describe('character equipment', () => {
 		expect(useCharacterStore.getState().characterEquip.armor.helmet.name).toBe('Helmet');
 	});
 
-	it('replaces all numeric bonuses without corrupting non-numeric stats', () => {
+	it('replaces numeric bonuses while keeping weapon-only values on the equipment', () => {
 		const first = { id: 'a', name: 'A', stats: { attack: 25, accuracy: 3, atribute: 'fire', itemSkill: 'slash' } };
 		const second = { id: 'b', name: 'B', stats: { attack: 28, accuracy: 4, atribute: 'dark', itemSkill: 'strike' } };
 
@@ -54,8 +54,47 @@ describe('character equipment', () => {
 		useCharacterStore.getState().characterEquipUpdate(INVENTORY_ITEM_TYPE.WEAPON, second);
 
 		expect(useCharacterStore.getState().characterStats.stats).toEqual(expect.objectContaining({
-			attack: 38, accuracy: 4, atribute: 'none', itemsSkills: [],
+			attack: 38, accuracy: 4, atribute: 'none', itemsSkills: ['strike'],
 		}));
+		expect(useCharacterStore.getState().characterEquip.weapon.stats).toEqual(expect.objectContaining({
+			atribute: 'dark', itemSkill: 'strike',
+		}));
+	});
+
+	it('combines armor resistances and removes only values no longer provided by equipped armor', () => {
+		const body = { id: 'body', name: 'Body', stats: { resistAtribute: 'Fire', itemSkill: 'Guard' } };
+		const helmet = { id: 'helmet', name: 'Helmet', stats: { resistAtribute: 'Earth', itemSkill: 'Guard' } };
+		const boots = { id: 'boots', name: 'Boots', stats: { resistAtribute: 'fire', itemSkill: 'Step' } };
+
+		useCharacterStore.getState().characterEquipUpdate(INVENTORY_ITEM_ARMOR_SUBTYPE.BODY, body);
+		useCharacterStore.getState().characterEquipUpdate(INVENTORY_ITEM_ARMOR_SUBTYPE.HELMET, helmet);
+		useCharacterStore.getState().characterEquipUpdate(INVENTORY_ITEM_ARMOR_SUBTYPE.BOOTS, boots);
+		expect(useCharacterStore.getState().characterStats.stats.resistAtribute).toEqual(['Fire', 'Earth']);
+		expect(useCharacterStore.getState().characterStats.stats.itemsSkills).toEqual(['Guard', 'Step']);
+
+		useCharacterStore.getState().characterEquipUpdate(INVENTORY_ITEM_ARMOR_SUBTYPE.BODY, body);
+		expect(useCharacterStore.getState().characterStats.stats.resistAtribute).toEqual(['Earth', 'fire']);
+		expect(useCharacterStore.getState().characterStats.stats.itemsSkills).toEqual(['Guard', 'Step']);
+	});
+
+	it('preserves character resistances and skills when equipment is removed', () => {
+		const { characterStats } = useCharacterStore.getState();
+		useCharacterStore.setState({
+			characterStats: {
+				...characterStats,
+				stats: {
+					...characterStats.stats,
+					resistAtribute: ['Holy'],
+					itemsSkills: ['Innate Skill'],
+				},
+			},
+		});
+		const armor = { id: 'armor', name: 'Armor', stats: { resistAtribute: 'Fire', itemSkill: 'Armor Skill' } };
+		useCharacterStore.getState().characterEquipUpdate(INVENTORY_ITEM_ARMOR_SUBTYPE.BODY, armor);
+		useCharacterStore.getState().characterEquipUpdate(INVENTORY_ITEM_ARMOR_SUBTYPE.BODY, armor);
+
+		expect(useCharacterStore.getState().characterStats.stats.resistAtribute).toEqual(['Holy']);
+		expect(useCharacterStore.getState().characterStats.stats.itemsSkills).toEqual(['Innate Skill']);
 	});
 
 	it('distinguishes equipped items with the same name by id', () => {
@@ -130,5 +169,49 @@ describe('character equipment', () => {
 		expect(useCharacterStore.getState()).toBe(before);
 		expect(warning).toHaveBeenCalledWith('Не найдены характеристики экипированного предмета: Unknown');
 		warning.mockRestore();
+	});
+});
+
+describe('character state immutability', () => {
+	beforeEach(async () => {
+		await AsyncStorage.clear();
+		await useCharacterStore.persist.rehydrate();
+		useCharacterStore.getState().setDefaultState();
+		await AsyncStorage.clear();
+	});
+
+	it('returns independent character pull objects and nested stats', () => {
+		const { character_pull, choose_character_pull } = useCharacterStore.getState();
+		const baseline = character_pull.map(character => character.stats.attack);
+		const chosen = choose_character_pull();
+		chosen[0].stats.attack += 100;
+		chosen[0].stats.healPoints.current = 0;
+		chosen[0].stats.activeEffects.push({ id: 'temporary', type: 'buff', remainingTurns: 1 });
+
+		expect(useCharacterStore.getState().character_pull.map(character => character.stats.attack)).toEqual(baseline);
+		expect(useCharacterStore.getState().character_pull.find(character => character.name === chosen[0].name).stats.healPoints.current).toBeGreaterThan(0);
+		expect(useCharacterStore.getState().character_pull.find(character => character.name === chosen[0].name).stats.activeEffects).toHaveLength(0);
+	});
+
+	it('copies chosen character stats before applying subsequent updates', () => {
+		const chosen = useCharacterStore.getState().choose_character_pull()[0];
+		const originalAttack = chosen.stats.attack;
+		useCharacterStore.getState().updateCharacterStats('all', chosen);
+		useCharacterStore.getState().updateCharacterStats('attack', 5);
+
+		expect(chosen.stats.attack).toBe(originalAttack);
+		expect(useCharacterStore.getState().characterStats.stats.attack).toBe(originalAttack + 5);
+	});
+
+	it('recreates nested default stats after resetting', () => {
+		const store = useCharacterStore.getState();
+		store.updateCharacterStats('attack', 25);
+		store.updateCharacterStats('healPoints', 20);
+		store.setDefaultState();
+		store.updateCharacterStats('attack', 1);
+		store.setDefaultState();
+
+		expect(useCharacterStore.getState().characterStats.stats.attack).toBe(10);
+		expect(useCharacterStore.getState().characterStats.stats.healPoints).toEqual({ current: 100, max: 100 });
 	});
 });
