@@ -46,7 +46,7 @@ const Character_Pull: CharacterStats[] = [
 			evasion: 0,
 			reduceCriticalDamage: 20,
 			atribute: 'none',
-			resistAtribute: '',
+			resistAtribute: [],
 			activeEffects: [],
 			itemsSkills: [],
 			healPoints: { current: 100, max: 100 },
@@ -70,7 +70,7 @@ const Character_Pull: CharacterStats[] = [
 			evasion: 4,
 			reduceCriticalDamage: 40,
 			atribute: 'fire',
-			resistAtribute: '',
+			resistAtribute: [],
 			itemsSkills: [],
 			activeEffects: [],
 			healPoints: { current: 120, max: 120 },
@@ -93,7 +93,7 @@ const Character_Pull: CharacterStats[] = [
 			evasion: 0,
 			reduceCriticalDamage: 40,
 			atribute: 'ice',
-			resistAtribute: '',
+			resistAtribute: [],
 			itemsSkills: [],
 			activeEffects: [],
 			healPoints: { current: 80, max: 80 },
@@ -196,7 +196,7 @@ export type CharacterStats = {
 		itemsSkills: string[];
 		reduceCriticalDamage: number;
 		atribute: string;
-		resistAtribute: string;
+		resistAtribute: string[];
 		expirience: number;
 		healPoints: { current: number; max: number; };
 		totalDamage: number;	
@@ -329,7 +329,7 @@ const CharacterDefaultStats = {
 		evasion: 0,
 		reduceCriticalDamage: 0,
 		atribute: 'none',
-		resistAtribute: '',
+		resistAtribute: [],
 		itemsSkills: [],
 		activeEffects: [],
 		healPoints: { current: 100, max: 100 },
@@ -369,6 +369,8 @@ export type UpdateItemStats = {
 	evasion?: number;
 	reduceCriticalDamage?: number;
 	resistAtribute?: string;
+	atribute?: string;
+	itemSkill?: string;
 	healPoints?: { current: number; max: number; };
 };
 
@@ -383,6 +385,33 @@ const equipmentStatKeys = [
 	'evasion',
 	'reduceCriticalDamage',
 ] as const;
+
+const isConfiguredEquipmentValue = (value: string | undefined): value is string =>
+	typeof value === 'string' && value.trim() !== '' && value.trim().toLowerCase() !== 'none';
+
+const normalizeEquipmentValues = (value: unknown): string[] => {
+	const values = Array.isArray(value) ? value : [value];
+	return values.filter(isConfiguredEquipmentValue);
+};
+
+const uniqueValues = (values: string[]): string[] =>
+	values.filter((value, index) =>
+		values.findIndex(candidate => candidate.toLowerCase() === value.toLowerCase()) === index
+	);
+
+const getEquippedValues = (characterEquip: CharacterEquip, key: 'itemSkill' | 'resistAtribute') => {
+	const items = [
+		characterEquip.weapon,
+		characterEquip.armor.body,
+		characterEquip.armor.helmet,
+		characterEquip.armor.boots,
+	];
+	return items
+		.map(item => key === 'itemSkill'
+			? item.stats.itemSkill
+			: 'resistAtribute' in item.stats ? item.stats.resistAtribute : undefined)
+		.filter(isConfiguredEquipmentValue);
+};
 
 export interface CharacterStoreInterface {
 	default_state: boolean;
@@ -481,6 +510,24 @@ export const useCharacterStore = create<CharacterStoreInterface>()(
 							stats: {...CharacterEquipDefault.weapon.stats, ...updateEquipItem.stats},
 						},
 					};
+				const previousEquipmentSkills = new Set(
+					getEquippedValues(state.characterEquip, 'itemSkill').map(skill => skill.toLowerCase()),
+				);
+				const characterSkills = normalizeEquipmentValues(state.characterStats.stats.itemsSkills)
+					.filter(skill => !previousEquipmentSkills.has(skill.toLowerCase()));
+				stats.itemsSkills = uniqueValues([
+					...characterSkills,
+					...getEquippedValues(characterEquip, 'itemSkill'),
+				]);
+				const previousEquipmentResists = new Set(
+					getEquippedValues(state.characterEquip, 'resistAtribute').map(attribute => attribute.toLowerCase()),
+				);
+				const characterResists = normalizeEquipmentValues(state.characterStats.stats.resistAtribute)
+					.filter(attribute => !previousEquipmentResists.has(attribute.toLowerCase()));
+				stats.resistAtribute = uniqueValues([
+					...characterResists,
+					...getEquippedValues(characterEquip, 'resistAtribute'),
+				]);
 				set({characterEquip, characterStats: {...state.characterStats, stats}});
 			},
 			characterInventoryUpdate: (items: CharacterInventoryType[]) =>
@@ -586,7 +633,7 @@ export const useCharacterStore = create<CharacterStoreInterface>()(
 							updatedCharacter.stats.atribute = updateValue as string;
 							break;
 						case UPDATE_CHARACTER_STATS.RESIST_ATRIBUTE:
-							updatedCharacter.stats.resistAtribute = updateValue as string;
+							updatedCharacter.stats.resistAtribute = normalizeEquipmentValues(updateValue);
 							break;
 						case UPDATE_CHARACTER_STATS.HEAL_POINTS:
 							updatedCharacter.stats.healPoints =

@@ -308,7 +308,7 @@ const defaultValues: CharacterStats = {
 		evasion: 0,
 		reduceCriticalDamage: 0,
 		atribute: '',
-		resistAtribute: '',
+		resistAtribute: [],
 		itemsSkills: [],
 		activeEffects: [],
 		healPoints: { current: 100, max: 100 },
