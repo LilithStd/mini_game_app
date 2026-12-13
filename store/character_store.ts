@@ -209,6 +209,16 @@ export type CharacterStats = {
 	}
 };
 
+const cloneCharacterStats = (character: CharacterStats): CharacterStats => ({
+	...character,
+	stats: {
+		...character.stats,
+		itemsSkills: [...character.stats.itemsSkills],
+		healPoints: {...character.stats.healPoints},
+		activeEffects: character.stats.activeEffects.map(effect => ({...effect})),
+	},
+});
+
 const CharacterEquipDefault = {
 	weapon: {
 		name: '',
@@ -398,8 +408,8 @@ export const useCharacterStore = create<CharacterStoreInterface>()(
 	persist(
 		(set, get) => ({
 			default_state: true,
-			character_pull: Character_Pull,
-			characterStats: CharacterDefaultStats,
+			character_pull: Character_Pull.map(cloneCharacterStats),
+			characterStats: cloneCharacterStats(CharacterDefaultStats),
 			characterInventory: [],
 			characterEquip: CharacterEquipDefault,
 			characterEquipUpdate: (updateEquipRequest, updateEquipItem, previousEquipItem) => {
@@ -500,7 +510,7 @@ export const useCharacterStore = create<CharacterStoreInterface>()(
 					);
 				}
 
-				const arrayCopy = [...Character_Pull];
+				const arrayCopy = Character_Pull.map(cloneCharacterStats);
 
 				// Fisher-Yates Shuffle (перемешивание за O(n))
 				for (let i = arrayCopy.length - 1; i > 0; i--) {
@@ -513,15 +523,15 @@ export const useCharacterStore = create<CharacterStoreInterface>()(
 			setDefaultState: () => {
 				set({
 					default_state: true,
-					character_pull: Character_Pull,
-					characterStats: CharacterDefaultStats,
+					character_pull: Character_Pull.map(cloneCharacterStats),
+					characterStats: cloneCharacterStats(CharacterDefaultStats),
 					characterInventory: [],
 					characterEquip: CharacterEquipDefault,
 				});
 			},
 			updateCharacterStats: (updateRequest, updateValue) => {
 				set((state) => {
-					const updatedCharacter = {...state.characterStats};
+					const updatedCharacter = cloneCharacterStats(state.characterStats);
 
 					switch (updateRequest) {
 						case UPDATE_CHARACTER_STATS.NAME:
@@ -626,7 +636,7 @@ export const useCharacterStore = create<CharacterStoreInterface>()(
 							updatedCharacter.stats.death = updateValue as boolean;
 							break;
 						case UPDATE_CHARACTER_STATS.ALL:
-							return {characterStats: { ...updateValue as CharacterStats, stats: { ...updateValue as CharacterStats }.stats }};
+							return {characterStats: cloneCharacterStats(updateValue as CharacterStats)};
 						default:
 							console.warn(`Unsupported update request: ${updateRequest}`);
 					}

@@ -132,3 +132,47 @@ describe('character equipment', () => {
 		warning.mockRestore();
 	});
 });
+
+describe('character state immutability', () => {
+	beforeEach(async () => {
+		await AsyncStorage.clear();
+		await useCharacterStore.persist.rehydrate();
+		useCharacterStore.getState().setDefaultState();
+		await AsyncStorage.clear();
+	});
+
+	it('returns independent character pull objects and nested stats', () => {
+		const { character_pull, choose_character_pull } = useCharacterStore.getState();
+		const baseline = character_pull.map(character => character.stats.attack);
+		const chosen = choose_character_pull();
+		chosen[0].stats.attack += 100;
+		chosen[0].stats.healPoints.current = 0;
+		chosen[0].stats.activeEffects.push({ id: 'temporary', type: 'buff', remainingTurns: 1 });
+
+		expect(useCharacterStore.getState().character_pull.map(character => character.stats.attack)).toEqual(baseline);
+		expect(useCharacterStore.getState().character_pull.find(character => character.name === chosen[0].name).stats.healPoints.current).toBeGreaterThan(0);
+		expect(useCharacterStore.getState().character_pull.find(character => character.name === chosen[0].name).stats.activeEffects).toHaveLength(0);
+	});
+
+	it('copies chosen character stats before applying subsequent updates', () => {
+		const chosen = useCharacterStore.getState().choose_character_pull()[0];
+		const originalAttack = chosen.stats.attack;
+		useCharacterStore.getState().updateCharacterStats('all', chosen);
+		useCharacterStore.getState().updateCharacterStats('attack', 5);
+
+		expect(chosen.stats.attack).toBe(originalAttack);
+		expect(useCharacterStore.getState().characterStats.stats.attack).toBe(originalAttack + 5);
+	});
+
+	it('recreates nested default stats after resetting', () => {
+		const store = useCharacterStore.getState();
+		store.updateCharacterStats('attack', 25);
+		store.updateCharacterStats('healPoints', 20);
+		store.setDefaultState();
+		store.updateCharacterStats('attack', 1);
+		store.setDefaultState();
+
+		expect(useCharacterStore.getState().characterStats.stats.attack).toBe(10);
+		expect(useCharacterStore.getState().characterStats.stats.healPoints).toEqual({ current: 100, max: 100 });
+	});
+});
