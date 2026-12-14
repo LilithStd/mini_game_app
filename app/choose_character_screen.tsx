@@ -10,21 +10,26 @@ import { Button, Text, View, Image, ImageBackground, TouchableOpacity, StyleShee
 const CharacterDefaultStats = {
     name: '',
     model: 0,
-    level: 0,
-    attack: 0,
-    defense: 0,
-    accuracy: 0,
-    criticalRate: 0,
-    criticalDamage: 0,
-    evasion: 0,
-    reduceCriticalDamage: 0,
-    atribute: 'none',
-    resistAtribute: '',
-    itemsSkills: [],
-    healPoints: 0,
-    expirience: 0,
-    totalDamage: 0,
-    death: false,
+    preview: 0,
+    stats:{
+      level: 1,
+		attack: 10,
+		defense: 0,
+		accuracy: 0,
+		criticalRate: 0,
+		criticalDamage: 0,
+		evasion: 0,
+		reduceCriticalDamage: 0,
+		atribute: 'none',
+		resistAtribute: [],
+		itemsSkills: [],
+		activeEffects: [],
+		healPoints: { current: 100, max: 100 },
+		expirience: 0,
+		totalDamage: 0,
+		death: false,
+    }
+   
 };
 
 const defaultImages = require('../assets/template/template_image.jpg')
@@ -160,10 +165,10 @@ export default function ChooseCharacterScreen() {
                         />
                         <View style={chooseCharactersStyles.statsContainer}>
                             <View>
-                                <Text>Attack:{currentCharacterToChoose.attack}</Text>
-                                <Text>Defense:{currentCharacterToChoose.defense}</Text>
-                                <Text>Evasion:{currentCharacterToChoose.evasion}</Text>
-                                <Text>HP:{currentCharacterToChoose.healPoints}</Text>
+                                <Text>Attack:{currentCharacterToChoose.stats.attack}</Text>
+                                <Text>Defense:{currentCharacterToChoose.stats.defense}</Text>
+                                <Text>Evasion:{currentCharacterToChoose.stats.evasion}</Text>
+                                <Text>HP:{currentCharacterToChoose.stats.healPoints.current}/{currentCharacterToChoose.stats.healPoints.max}</Text>
                             </View>
                             <View style={chooseCharactersStyles.buttonChooseContainer}>
                                 <TouchableOpacity style={chooseCharactersStyles.buttonChoose}

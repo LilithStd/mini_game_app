@@ -34,6 +34,7 @@ export default function CharacterProfile() {
     const characterEquipUpdate = useCharacterStore(state => state.characterEquipUpdate)
     const characterEquipCurrent = useCharacterStore(state => state.characterEquip)
     const characterStats = useCharacterStore(state => state.characterStats)
+    const characterAttributes = characterStats.stats
     const characterInventory = useCharacterStore(state => state.characterInventory)
     //items__store_methods
     const getReward = useItemsStore(state => state.getReward)
@@ -322,17 +323,17 @@ export default function CharacterProfile() {
 
                         }}>
                             <Text>Name:{characterStats.name}</Text>
-                            <Text>Level:{characterStats.level}</Text>
-                            <Text>HP:{characterStats.healPoints}</Text>
-                            <Text>Attack:{characterStats.attack}</Text>
-                            <Text>Defense:{characterStats.defense}</Text>
-                            <Text>Evasion:{characterStats.evasion}</Text>
-                            <Text>Critical Rate:{characterStats.criticalRate}</Text>
-                            <Text>Items SKill:{characterStats.itemsSkills.map((item) => <Text key={item}>
+                            <Text>Level:{characterAttributes.level}</Text>
+                            <Text>HP:{characterAttributes.healPoints.current}/{characterAttributes.healPoints.max}</Text>
+                            <Text>Attack:{characterAttributes.attack}</Text>
+                            <Text>Defense:{characterAttributes.defense}</Text>
+                            <Text>Evasion:{characterAttributes.evasion}</Text>
+                            <Text>Critical Rate:{characterAttributes.criticalRate}</Text>
+                            <Text>Items Skill:{characterAttributes.itemsSkills.map((item) => <Text key={item}>
                                 {item}
                             </Text>)}</Text>
-                            <Text>EXP:{characterStats.expirience}</Text>
-                            <Text>Total Damage:{characterStats.totalDamage}</Text>
+                            <Text>EXP:{characterAttributes.expirience}</Text>
+                            <Text>Total Damage:{characterAttributes.totalDamage}</Text>
                         </View>
                         <View style={{
                             margin: 10,

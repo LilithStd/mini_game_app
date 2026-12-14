@@ -116,6 +116,13 @@ export type CharacterInventoryType = {
 	count: number;
 };
 
+const isValidInventoryItem = (item: unknown): item is CharacterInventoryType =>
+	typeof item === 'object' && item !== null &&
+	'id' in item && typeof item.id === 'string' && item.id.trim().length > 0 &&
+	'name' in item && typeof item.name === 'string' && item.name.trim().length > 0 &&
+	'count' in item && typeof item.count === 'number' &&
+	Number.isSafeInteger(item.count) && item.count > 0;
+
 export enum INVENTORY_ITEM_TYPE {
 	WEAPON = 'weapon',
 	ARMOR = 'armor',
@@ -530,26 +537,44 @@ export const useCharacterStore = create<CharacterStoreInterface>()(
 				]);
 				set({characterEquip, characterStats: {...state.characterStats, stats}});
 			},
-			characterInventoryUpdate: (items: CharacterInventoryType[]) =>
+			characterInventoryUpdate: (items: CharacterInventoryType[]) => {
+				if (!Array.isArray(items) || !items.every(isValidInventoryItem)) {
+					console.warn('Некорректный список предметов инвентаря');
+					return;
+				}
+				if (items.length === 0) return;
+
 				set((state) => {
-					const updatedInventory = [...state.characterInventory];
+					const inventoryById = new Map<string, CharacterInventoryType>();
+					const mergeItem = (item: CharacterInventoryType): boolean => {
+						const existing = inventoryById.get(item.id);
+						const count = (existing?.count ?? 0) + item.count;
+						if (!Number.isSafeInteger(count)) return false;
+						inventoryById.set(item.id, {...item, count});
+						return true;
+					};
 
-					items.forEach((item) => {
-						const existingItem = updatedInventory.find(
-							(element) => element.name === item.name,
-						);
-
-						if (existingItem) {
-							// Если предмет уже есть, обновляем его количество
-							existingItem.count += item.count;
-						} else {
-							// Если предмета нет, добавляем его в инвентарь
-							updatedInventory.push(item);
+					for (const item of state.characterInventory) {
+						if (!isValidInventoryItem(item)) {
+							console.warn('Пропущен некорректный предмет из сохранённого инвентаря');
+							continue;
 						}
-					});
+						if (!mergeItem(item)) {
+							console.warn(`Переполнение количества предмета: ${item.id}`);
+							return state;
+						}
+					}
 
-					return {characterInventory: updatedInventory};
-				}),
+					for (const item of items) {
+						if (!mergeItem(item)) {
+							console.warn(`Переполнение количества предмета: ${item.id}`);
+							return state;
+						}
+					}
+
+					return {characterInventory: [...inventoryById.values()]};
+				});
+			},
 			choose_character_pull: () => {
 				if (count_character_in_pull > Character_Pull.length) {
 					throw new Error(
