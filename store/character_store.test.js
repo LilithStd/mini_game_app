@@ -215,3 +215,53 @@ describe('character state immutability', () => {
 		expect(useCharacterStore.getState().characterStats.stats.healPoints).toEqual({ current: 100, max: 100 });
 	});
 });
+
+describe('character inventory updates', () => {
+	beforeEach(async () => {
+		await AsyncStorage.clear();
+		await useCharacterStore.persist.rehydrate();
+		useCharacterStore.getState().setDefaultState();
+		await AsyncStorage.clear();
+	});
+
+	it('merges by item id and preserves items with identical names', () => {
+		const updateInventory = useCharacterStore.getState().characterInventoryUpdate;
+		updateInventory([
+			{ id: 'potion-small', name: 'Potion', count: 2 },
+			{ id: 'potion-large', name: 'Potion', count: 1 },
+		]);
+		updateInventory([{ id: 'potion-small', name: 'Small Potion', count: 3 }]);
+
+		expect(useCharacterStore.getState().characterInventory).toEqual([
+			{ id: 'potion-small', name: 'Small Potion', count: 5 },
+			{ id: 'potion-large', name: 'Potion', count: 1 },
+		]);
+	});
+
+	it('rejects invalid batches atomically and does not add empty placeholders', () => {
+		const updateInventory = useCharacterStore.getState().characterInventoryUpdate;
+		updateInventory([{ id: 'known', name: 'Known Item', count: 2 }]);
+		const before = useCharacterStore.getState().characterInventory;
+		const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+		updateInventory([
+			{ id: 'valid', name: 'Valid Item', count: 1 },
+			{ id: '', name: 'Placeholder', count: 0 },
+		]);
+		updateInventory([{ id: 'fractional', name: 'Fractional Item', count: 0.5 }]);
+
+		expect(useCharacterStore.getState().characterInventory).toBe(before);
+		expect(warning).toHaveBeenCalledTimes(2);
+		warning.mockRestore();
+	});
+
+	it('does not mutate existing inventory item objects when quantities increase', () => {
+		const updateInventory = useCharacterStore.getState().characterInventoryUpdate;
+		updateInventory([{ id: 'potion', name: 'Potion', count: 2 }]);
+		const previousInventory = useCharacterStore.getState().characterInventory;
+		updateInventory([{ id: 'potion', name: 'Potion', count: 3 }]);
+
+		expect(previousInventory[0].count).toBe(2);
+		expect(useCharacterStore.getState().characterInventory[0].count).toBe(5);
+	});
+});
