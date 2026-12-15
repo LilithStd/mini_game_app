@@ -1,6 +1,12 @@
 jest.mock('@react-native-async-storage/async-storage', () =>
 	require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 );
+jest.mock('../assets/character/character_00.jpg', () => 1);
+jest.mock('../assets/character/character_01.jpg', () => 2);
+jest.mock('../assets/character/character_02.jpg', () => 3);
+jest.mock('../assets/character/character_00_preview.jpg', () => 4);
+jest.mock('../assets/character/character_01_preview.jpg', () => 5);
+jest.mock('../assets/character/character_02_preview.jpg', () => 6);
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { INVENTORY_ITEM_ARMOR_SUBTYPE, INVENTORY_ITEM_TYPE, UPDATE_CHARACTER_STATS, useCharacterStore } from './character_store';
@@ -170,6 +176,7 @@ describe('character equipment', () => {
 		expect(warning).toHaveBeenCalledWith('Не найдены характеристики экипированного предмета: Unknown');
 		warning.mockRestore();
 	});
+
 });
 
 describe('character state immutability', () => {
@@ -307,5 +314,70 @@ describe('character experience', () => {
 		expect(useCharacterStore.getState().characterStats.stats).toEqual(expect.objectContaining({
 			level: 20, expirience: 20000,
 		}));
+	});
+});
+
+describe('character stat updates', () => {
+	beforeEach(async () => {
+		await AsyncStorage.clear();
+		await useCharacterStore.persist.rehydrate();
+		useCharacterStore.getState().setDefaultState();
+		await AsyncStorage.clear();
+	});
+
+	it('clamps health to zero and the maximum while keeping the death flag unchanged', () => {
+		const { updateCharacterStats } = useCharacterStore.getState();
+		updateCharacterStats(UPDATE_CHARACTER_STATS.HEAL_POINTS, -150);
+		expect(useCharacterStore.getState().characterStats.stats).toEqual(expect.objectContaining({
+			healPoints: { current: 0, max: 100 }, death: false,
+		}));
+
+		updateCharacterStats(UPDATE_CHARACTER_STATS.HEAL_POINTS, 40);
+		expect(useCharacterStore.getState().characterStats.stats.healPoints.current).toBe(40);
+		updateCharacterStats(UPDATE_CHARACTER_STATS.HEAL_POINTS, 100);
+		expect(useCharacterStore.getState().characterStats.stats.healPoints).toEqual({ current: 100, max: 100 });
+	});
+
+	it('accepts valid string and boolean updates', () => {
+		const { updateCharacterStats } = useCharacterStore.getState();
+		updateCharacterStats(UPDATE_CHARACTER_STATS.NAME, 'Knight');
+		updateCharacterStats(UPDATE_CHARACTER_STATS.DEATH, true);
+
+		expect(useCharacterStore.getState().characterStats).toEqual(expect.objectContaining({
+			name: 'Knight', stats: expect.objectContaining({ death: true }),
+		}));
+	});
+
+	it('rejects numeric updates that overflow', () => {
+		const { updateCharacterStats } = useCharacterStore.getState();
+		updateCharacterStats(UPDATE_CHARACTER_STATS.ATTACK, Number.MAX_VALUE);
+		const before = useCharacterStore.getState().characterStats;
+		const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+		updateCharacterStats(UPDATE_CHARACTER_STATS.ATTACK, Number.MAX_VALUE);
+
+		expect(useCharacterStore.getState().characterStats).toBe(before);
+		expect(warning).toHaveBeenCalledWith('Некорректное значение характеристики: attack');
+		warning.mockRestore();
+	});
+
+	it.each([
+		[UPDATE_CHARACTER_STATS.ATTACK, '5'],
+		[UPDATE_CHARACTER_STATS.HEAL_POINTS, NaN],
+		[UPDATE_CHARACTER_STATS.HEAL_POINTS, Infinity],
+		[UPDATE_CHARACTER_STATS.NAME, 123],
+		[UPDATE_CHARACTER_STATS.DEATH, 'false'],
+		[UPDATE_CHARACTER_STATS.LEVEL, 21],
+		[UPDATE_CHARACTER_STATS.EXPIRIENCE, -1],
+		[UPDATE_CHARACTER_STATS.ALL, { name: 'Incomplete' }],
+	])('rejects invalid values for %s without changing state', (request, value) => {
+		const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+		const before = useCharacterStore.getState().characterStats;
+
+		useCharacterStore.getState().updateCharacterStats(request, value);
+
+		expect(useCharacterStore.getState().characterStats).toBe(before);
+		expect(warning).toHaveBeenCalledWith(`Некорректное значение характеристики: ${request}`);
+		warning.mockRestore();
 	});
 });

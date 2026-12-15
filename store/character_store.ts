@@ -391,6 +391,53 @@ export type UpdateItemStats = {
 	healPoints?: { current: number; max: number; };
 };
 
+type CharacterUpdateValues = {
+	[UPDATE_CHARACTER_STATS.NAME]: string;
+	[UPDATE_CHARACTER_STATS.MODEL]: number;
+	[UPDATE_CHARACTER_STATS.LEVEL]: number;
+	[UPDATE_CHARACTER_STATS.ATTACK]: number;
+	[UPDATE_CHARACTER_STATS.DEFENSE]: number;
+	[UPDATE_CHARACTER_STATS.ACCURACY]: number;
+	[UPDATE_CHARACTER_STATS.EVASION]: number;
+	[UPDATE_CHARACTER_STATS.CRITICAL_RATE]: number;
+	[UPDATE_CHARACTER_STATS.CRITICAL_DAMAGE]: number;
+	[UPDATE_CHARACTER_STATS.REDUCE_CRITICAL_DAMAGE]: number;
+	[UPDATE_CHARACTER_STATS.ATRIBUTE]: string;
+	[UPDATE_CHARACTER_STATS.RESIST_ATRIBUTE]: string;
+	[UPDATE_CHARACTER_STATS.ITEM_SKILL]: string;
+	[UPDATE_CHARACTER_STATS.HEAL_POINTS]: number;
+	[UPDATE_CHARACTER_STATS.EXPIRIENCE]: number;
+	[UPDATE_CHARACTER_STATS.TOTAL_DAMAGE]: number;
+	[UPDATE_CHARACTER_STATS.DEATH]: boolean;
+	[UPDATE_CHARACTER_STATS.ALL]: CharacterStats;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isFiniteNumber = (value: unknown): value is number =>
+	typeof value === 'number' && Number.isFinite(value);
+
+const isCharacterStats = (value: unknown): value is CharacterStats => {
+	if (!isRecord(value) || typeof value.name !== 'string' ||
+		!isFiniteNumber(value.model) || !isFiniteNumber(value.preview) ||
+		!isRecord(value.stats)) return false;
+	const stats = value.stats;
+	const numericFields = ['level', 'attack', 'defense', 'accuracy', 'criticalRate',
+		'criticalDamage', 'evasion', 'reduceCriticalDamage', 'expirience', 'totalDamage'];
+	if (!numericFields.every(field => isFiniteNumber(stats[field])) ||
+		typeof stats.atribute !== 'string' || typeof stats.death !== 'boolean' ||
+		!Array.isArray(stats.resistAtribute) || !stats.resistAtribute.every(item => typeof item === 'string') ||
+		!Array.isArray(stats.itemsSkills) || !stats.itemsSkills.every(item => typeof item === 'string') ||
+		!Array.isArray(stats.activeEffects) ||
+		!stats.activeEffects.every(effect => isRecord(effect) && typeof effect.id === 'string' &&
+			typeof effect.type === 'string' && isFiniteNumber(effect.remainingTurns)) ||
+		!isRecord(stats.healPoints)) return false;
+	return isFiniteNumber(stats.healPoints.current) && isFiniteNumber(stats.healPoints.max) &&
+		stats.healPoints.max >= 0 && stats.healPoints.current >= 0 &&
+		stats.healPoints.current <= stats.healPoints.max;
+};
+
 type EquipItem = {id: string; name: string; stats: UpdateItemStats};
 
 const equipmentStatKeys = [
@@ -442,9 +489,9 @@ export interface CharacterStoreInterface {
 		previousEquipItem?: EquipItem,
 	) => void;
 	characterInventoryUpdate: (item: CharacterInventoryType[]) => void;
-	updateCharacterStats: (
-		updateRequest: UPDATE_CHARACTER_STATS,
-		updateValue: string | number | boolean | CharacterStats,
+	updateCharacterStats: <T extends UPDATE_CHARACTER_STATS>(
+		updateRequest: T,
+		updateValue: CharacterUpdateValues[T],
 	) => void;
 	setDefaultState: () => void;
 	choose_character_pull: () => CharacterStats[];
@@ -612,6 +659,37 @@ export const useCharacterStore = create<CharacterStoreInterface>()(
 				});
 			},
 			updateCharacterStats: (updateRequest, updateValue) => {
+				const invalidUpdate = () => {
+					console.warn(`Некорректное значение характеристики: ${updateRequest}`);
+				};
+				if (updateRequest === UPDATE_CHARACTER_STATS.ALL) {
+					if (!isCharacterStats(updateValue)) {
+						invalidUpdate();
+						return;
+					}
+					set({characterStats: cloneCharacterStats(updateValue)});
+					return;
+				}
+				if (updateRequest === UPDATE_CHARACTER_STATS.NAME ||
+					updateRequest === UPDATE_CHARACTER_STATS.ATRIBUTE ||
+					updateRequest === UPDATE_CHARACTER_STATS.RESIST_ATRIBUTE ||
+					updateRequest === UPDATE_CHARACTER_STATS.ITEM_SKILL) {
+					if (typeof updateValue !== 'string') {
+						invalidUpdate();
+						return;
+					}
+				} else if (updateRequest === UPDATE_CHARACTER_STATS.DEATH) {
+					if (typeof updateValue !== 'boolean') {
+						invalidUpdate();
+						return;
+					}
+				} else if (!isFiniteNumber(updateValue) ||
+					(updateRequest === UPDATE_CHARACTER_STATS.LEVEL &&
+						(!Number.isInteger(updateValue) || updateValue < 1 || updateValue > LEVELS.length)) ||
+					(updateRequest === UPDATE_CHARACTER_STATS.EXPIRIENCE && updateValue < 0)) {
+					invalidUpdate();
+					return;
+				}
 				set((state) => {
 					const updatedCharacter = cloneCharacterStats(state.characterStats);
 
@@ -673,8 +751,11 @@ export const useCharacterStore = create<CharacterStoreInterface>()(
 						case UPDATE_CHARACTER_STATS.HEAL_POINTS:
 							updatedCharacter.stats.healPoints =
 								{
-									current: (updatedCharacter.stats.healPoints?.current || 0) + (updateValue as number),
-									max: updatedCharacter.stats.healPoints?.max || 0,
+									current: Math.max(0, Math.min(
+										updatedCharacter.stats.healPoints.max,
+										updatedCharacter.stats.healPoints.current + (updateValue as number),
+									)),
+									max: updatedCharacter.stats.healPoints.max,
 								};
 							break;
 						case UPDATE_CHARACTER_STATS.EXPIRIENCE:
@@ -717,12 +798,14 @@ export const useCharacterStore = create<CharacterStoreInterface>()(
 						case UPDATE_CHARACTER_STATS.DEATH:
 							updatedCharacter.stats.death = updateValue as boolean;
 							break;
-						case UPDATE_CHARACTER_STATS.ALL:
-							return {characterStats: cloneCharacterStats(updateValue as CharacterStats)};
 						default:
 							console.warn(`Unsupported update request: ${updateRequest}`);
 					}
 
+					if (equipmentStatKeys.some(key => !isFiniteNumber(updatedCharacter.stats[key]))) {
+						invalidUpdate();
+						return state;
+					}
 					return {characterStats: updatedCharacter};
 				});
 			},
