@@ -3,7 +3,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { INVENTORY_ITEM_ARMOR_SUBTYPE, INVENTORY_ITEM_TYPE, useCharacterStore } from './character_store';
+import { INVENTORY_ITEM_ARMOR_SUBTYPE, INVENTORY_ITEM_TYPE, UPDATE_CHARACTER_STATS, useCharacterStore } from './character_store';
 
 describe('character equipment', () => {
 	beforeEach(async () => {
@@ -263,5 +263,49 @@ describe('character inventory updates', () => {
 
 		expect(previousInventory[0].count).toBe(2);
 		expect(useCharacterStore.getState().characterInventory[0].count).toBe(5);
+	});
+});
+
+describe('character experience', () => {
+	beforeEach(async () => {
+		await AsyncStorage.clear();
+		await useCharacterStore.persist.rehydrate();
+		useCharacterStore.getState().setDefaultState();
+		await AsyncStorage.clear();
+	});
+
+	it.each(Array.from({ length: 19 }, (_, index) => [index + 1]))(
+		'advances from level %i only after reaching its required experience',
+		(level) => {
+			const { updateCharacterStats } = useCharacterStore.getState();
+			updateCharacterStats(UPDATE_CHARACTER_STATS.LEVEL, level);
+			updateCharacterStats(UPDATE_CHARACTER_STATS.EXPIRIENCE, level * 1000 - 1);
+			expect(useCharacterStore.getState().characterStats.stats).toEqual(expect.objectContaining({
+				level, expirience: level * 1000 - 1,
+			}));
+
+			updateCharacterStats(UPDATE_CHARACTER_STATS.EXPIRIENCE, 1);
+			expect(useCharacterStore.getState().characterStats.stats).toEqual(expect.objectContaining({
+				level: level + 1, expirience: 0,
+			}));
+		},
+	);
+
+	it('carries remaining experience across multiple level transitions', () => {
+		useCharacterStore.getState().updateCharacterStats(UPDATE_CHARACTER_STATS.EXPIRIENCE, 6500);
+
+		expect(useCharacterStore.getState().characterStats.stats).toEqual(expect.objectContaining({
+			level: 4, expirience: 500,
+		}));
+	});
+
+	it('caps level at 20 and experience at 20000', () => {
+		const { updateCharacterStats } = useCharacterStore.getState();
+		updateCharacterStats(UPDATE_CHARACTER_STATS.LEVEL, 19);
+		updateCharacterStats(UPDATE_CHARACTER_STATS.EXPIRIENCE, 50000);
+
+		expect(useCharacterStore.getState().characterStats.stats).toEqual(expect.objectContaining({
+			level: 20, expirience: 20000,
+		}));
 	});
 });

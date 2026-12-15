@@ -12,16 +12,26 @@ const Character = {
 };
 
 const LEVELS = [
-	{level: 1, experience: 0, reward: 'none'},
-	{level: 2, experience: 100, reward: 'small potion'},
-	{level: 3, experience: 250, reward: 'medium potion'},
-	{level: 4, experience: 500, reward: 'large potion'},
-	{level: 5, experience: 1000, reward: 'bronze sword'},
-	{level: 6, experience: 1800, reward: 'silver sword'},
-	{level: 7, experience: 3000, reward: 'golden armor'},
-	{level: 8, experience: 4500, reward: 'magic ring'},
-	{level: 9, experience: 6500, reward: 'legendary scroll'},
-	{level: 10, experience: 9000, reward: 'dragon slayer sword'},
+	{level: 1, experience: 1000, reward: 'none'},
+	{level: 2, experience: 2000, reward: 'small potion'},
+	{level: 3, experience: 3000, reward: 'medium potion'},
+	{level: 4, experience: 4000, reward: 'large potion'},
+	{level: 5, experience: 5000, reward: 'bronze sword'},
+	{level: 6, experience: 6000, reward: 'silver sword'},
+	{level: 7, experience: 7000, reward: 'golden armor'},
+	{level: 8, experience: 8000, reward: 'magic ring'},
+	{level: 9, experience: 9000, reward: 'legendary scroll'},
+	{level: 10, experience: 10000, reward: 'dragon slayer sword'},
+	{level: 11, experience: 11000, reward: 'none'},
+	{level: 12, experience: 12000, reward: 'none'},
+	{level: 13, experience: 13000, reward: 'none'},
+	{level: 14, experience: 14000, reward: 'none'},
+	{level: 15, experience: 15000, reward: 'none'},
+	{level: 16, experience: 16000, reward: 'none'},
+	{level: 17, experience: 17000, reward: 'none'},
+	{level: 18, experience: 18000, reward: 'none'},
+	{level: 19, experience: 19000, reward: 'none'},
+	{level: 20, experience: 20000, reward: 'none'},
 ];
 
 const count_character_in_pull = 3;
